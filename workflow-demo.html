@@ -1,0 +1,2352 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SchoolHub — Workflow Demo</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  * { -webkit-font-smoothing: antialiased; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .phone-shadow { box-shadow: 0 40px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.08); }
+  @keyframes slideIn { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
+  .slide-in { animation: slideIn 0.25s ease; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState } = React;
+
+/* ─── Shared: Phone Frame ─────────────────────────────────── */
+function PhoneFrame({ children, dark }) {
+  return (
+    <div className="relative mx-auto" style={{width:300}}>
+      <div className={`relative rounded-[44px] p-[10px] phone-shadow ${dark ? 'bg-zinc-900' : 'bg-slate-900'}`}>
+        {/* side buttons */}
+        <div className="absolute -left-[3px] top-24 w-[3px] h-7 bg-slate-700 rounded-l" />
+        <div className="absolute -left-[3px] top-36 w-[3px] h-12 bg-slate-700 rounded-l" />
+        <div className="absolute -left-[3px] top-52 w-[3px] h-12 bg-slate-700 rounded-l" />
+        <div className="absolute -right-[3px] top-36 w-[3px] h-16 bg-slate-700 rounded-r" />
+        {/* screen */}
+        <div className="rounded-[36px] overflow-hidden bg-white" style={{minHeight:560}}>
+          {/* status bar */}
+          <div className="bg-black flex items-center justify-between px-6 py-1.5">
+            <span className="text-white text-xs font-semibold">9:41</span>
+            <div className="flex gap-1 items-center">
+              <svg className="w-4 h-3 fill-white" viewBox="0 0 18 12">
+                <rect x="0" y="3" width="3" height="9" rx="1" opacity=".4"/>
+                <rect x="4" y="2" width="3" height="10" rx="1" opacity=".6"/>
+                <rect x="8" y="0" width="3" height="12" rx="1"/>
+                <rect x="12" y="1" width="3" height="11" rx="1"/>
+              </svg>
+              <svg className="w-4 h-3 fill-white ml-0.5" viewBox="0 0 20 14">
+                <path d="M10 1C6 1 2.5 3 .5 6.5 2.5 10 6 12 10 12s7.5-2 9.5-5.5C17.5 3 14 1 10 1z" opacity=".4"/>
+                <path d="M10 3.5C7.2 3.5 4.8 5 3.5 7 4.8 9 7.2 10.5 10 10.5S15.2 9 16.5 7C15.2 5 12.8 3.5 10 3.5z" opacity=".6"/>
+                <circle cx="10" cy="7" r="2"/>
+              </svg>
+              <svg className="w-6 h-3 ml-0.5" viewBox="0 0 25 13">
+                <rect x=".5" y="1.5" width="21" height="10" rx="2.5" stroke="white" strokeWidth="1" fill="none" opacity=".4"/>
+                <rect x="1.5" y="2.5" width="17" height="8" rx="1.5" fill="white"/>
+                <rect x="22.5" y="5" width="2" height="4" rx="1" fill="white" opacity=".4"/>
+              </svg>
+            </div>
+          </div>
+          {/* content */}
+          <div style={{minHeight:520, background:'#f1f5f9'}}>
+            {children}
+          </div>
+          {/* home bar */}
+          <div className="bg-white flex justify-center py-1.5">
+            <div className="w-28 h-1 bg-slate-200 rounded-full"/>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Notification({ icon, iconBg, title, children, accent }) {
+  return (
+    <div className={`mx-3 mt-3 rounded-2xl p-3 slide-in ${accent ? 'bg-amber-50 border border-amber-200' : 'bg-white/95 shadow-sm'}`}>
+      <div className="flex items-center gap-2 mb-1.5">
+        <div className={`w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 text-white text-xs font-bold ${iconBg}`}>
+          {icon}
+        </div>
+        <span className="text-xs font-semibold text-slate-700">SchoolHub</span>
+        {accent && <span className="ml-auto text-[10px] bg-amber-200 text-amber-800 rounded-full px-1.5 py-0.5 font-bold">Änderung</span>}
+        {!accent && <span className="ml-auto text-[10px] text-slate-400">jetzt</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/* ─── TEACHER DEMO ─────────────────────────────────────────── */
+const STUDENTS = [
+  {id:1,  name:'Becker, Jonas'},
+  {id:2,  name:'Braun, Lukas'},
+  {id:3,  name:'Fischer, Anna'},
+  {id:4,  name:'Hoffmann, Mia'},
+  {id:5,  name:'Klein, Felix'},
+  {id:6,  name:'Koch, Tim'},
+  {id:7,  name:'Krause, Sara'},
+  {id:8,  name:'Lehmann, Paul'},
+  {id:9,  name:'Meyer, Hannah'},
+  {id:10, name:'Müller, Sophie'},
+  {id:11, name:'Richter, Finn'},
+  {id:12, name:'Schmidt, Max'},
+  {id:13, name:'Wagner, Emma'},
+  {id:14, name:'Weber, Lena'},
+  {id:15, name:'Wolf, Leon'},
+];
+
+const REASONS = [
+  {key:'entschuldigt',    label:'Entschuldigt',    cls:'bg-emerald-100 text-emerald-700 border-emerald-200'},
+  {key:'unentschuldigt',  label:'Unentschuldigt',  cls:'bg-red-100 text-red-700 border-red-200'},
+  {key:'früher gegangen', label:'Früher gegangen', cls:'bg-amber-100 text-amber-700 border-amber-200'},
+  {key:'termin',          label:'Termin',           cls:'bg-blue-100 text-blue-700 border-blue-200'},
+  {key:'beurlaubung',     label:'Beurlaubung',      cls:'bg-violet-100 text-violet-700 border-violet-200'},
+];
+const LAST_REASONS = {2:'entschuldigt', 5:'unentschuldigt', 9:'termin'};
+
+const TEACHERS = [
+  {id:'schmidt',  name:'Fr. Schmidt',  fach:'Mathematik / Physik'},
+  {id:'braun',    name:'Hr. Braun',    fach:'Deutsch / Geschichte'},
+  {id:'weber',    name:'Fr. Weber',    fach:'Englisch'},
+  {id:'koch',     name:'Fr. Koch',     fach:'Sport'},
+  {id:'lange',    name:'Hr. Lange',    fach:'Biologie'},
+  {id:'mueller',  name:'Hr. Müller',   fach:'Erdkunde / Mathematik'},
+  {id:'hofmann',  name:'Fr. Hofmann',  fach:'Kunst / Musik'},
+  {id:'bauer',    name:'Fr. Bauer',    fach:'Religion / Deutsch'},
+  {id:'klein',    name:'Hr. Klein',    fach:'Physik'},
+];
+const TEACHER_REASONS = [
+  {key:'krank',       label:'Krank',       cls:'bg-red-100 text-red-700 border-red-200'},
+  {key:'dienstlich',  label:'Dienstlich',  cls:'bg-blue-100 text-blue-700 border-blue-200'},
+  {key:'fortbildung', label:'Fortbildung', cls:'bg-violet-100 text-violet-700 border-violet-200'},
+  {key:'urlaub',      label:'Urlaub',      cls:'bg-emerald-100 text-emerald-700 border-emerald-200'},
+  {key:'sonstiges',   label:'Sonstiges',   cls:'bg-slate-100 text-slate-600 border-slate-200'},
+];
+
+const CALENDAR_EVENTS = [
+  {time:'12:00', title:'Elterngespräch · Frau Müller'},
+  {time:'14:30', title:'Dienstbesprechung · Lehrerzimmer'},
+];
+
+const TODAY = 'Do';
+const TODAY_DATE = '2026-05-23'; // Demo-Datum: Donnerstag, 23. Mai 2026
+const DAYS  = ['Mo','Di','Mi','Do','Fr'];
+
+/* ─── Rheinland-Pfalz: Feiertage & Ferien 2025/2026 ─── */
+const RLP_HOLIDAYS = {
+  '2025-10-03': 'Tag d. Deutschen Einheit',
+  '2025-11-01': 'Allerheiligen',
+  '2025-12-25': '1. Weihnachtstag',
+  '2025-12-26': '2. Weihnachtstag',
+  '2026-01-01': 'Neujahr',
+  '2026-04-03': 'Karfreitag',
+  '2026-04-06': 'Ostermontag',
+  '2026-05-01': 'Tag der Arbeit',
+  '2026-05-14': 'Christi Himmelfahrt',
+  '2026-05-25': 'Pfingstmontag',
+  '2026-06-04': 'Fronleichnam',
+  '2026-08-15': 'Mariä Himmelfahrt',
+};
+const RLP_FERIEN = [
+  {name:'Sommerferien',     start:'2025-06-30', end:'2025-08-08'},
+  {name:'Herbstferien',     start:'2025-10-13', end:'2025-10-24'},
+  {name:'Weihnachtsferien', start:'2025-12-22', end:'2026-01-05'},
+  {name:'Osterferien',      start:'2026-03-30', end:'2026-04-10'},
+  {name:'Pfingstferien',    start:'2026-05-19', end:'2026-05-29'},
+  {name:'Sommerferien',     start:'2026-06-29', end:'2026-08-07'},
+];
+const PERIODS = [
+  {num:1, time:'07:45'},
+  {num:2, time:'08:40'},
+  {num:3, time:'09:30'},
+  {num:4, time:'10:25'},
+  {num:5, time:'11:25'},
+  {num:6, time:'12:15'},
+  {num:7, time:'13:10'},
+];
+const SCHEDULE = {
+  Mo: [{p:1,f:'Mathematik',k:'6A',r:'R204'},{p:4,f:'Mathematik',k:'7B',r:'R204'},{p:5,f:'Physik',k:'8C',r:'R301'}],
+  Di: [{p:2,f:'Mathematik',k:'6A',r:'R204'},{p:6,f:'Physik',k:'8C',r:'R301'}],
+  Mi: [{p:1,f:'Mathematik',k:'7B',r:'R204'},{p:3,f:'Mathematik',k:'6A',r:'R204'}],
+  Do: [{p:1,f:'Mathematik',k:'6A',r:'R204'},{p:4,f:'Mathematik',k:'7B',r:'R204'},{p:5,f:'Physik',k:'8C',r:'R301'}],
+  Fr: [{p:2,f:'Mathematik',k:'7B',r:'R204'},{p:5,f:'Mathematik',k:'6A',r:'R204'}],
+};
+const SUBJ_COLOR = {
+  Mathematik: {bg:'bg-blue-100',   border:'border-blue-300',   text:'text-blue-800'},
+  Physik:     {bg:'bg-violet-100', border:'border-violet-300', text:'text-violet-800'},
+  Deutsch:    {bg:'bg-rose-100',   border:'border-rose-200',   text:'text-rose-800'},
+  Englisch:   {bg:'bg-amber-100',  border:'border-amber-300',  text:'text-amber-800'},
+  Sport:      {bg:'bg-emerald-100',border:'border-emerald-300',text:'text-emerald-800'},
+  Biologie:   {bg:'bg-teal-100',   border:'border-teal-300',   text:'text-teal-800'},
+  Geschichte: {bg:'bg-orange-100', border:'border-orange-300', text:'text-orange-800'},
+  Musik:      {bg:'bg-pink-100',   border:'border-pink-300',   text:'text-pink-800'},
+  Kunst:      {bg:'bg-purple-100', border:'border-purple-300', text:'text-purple-800'},
+  Erdkunde:   {bg:'bg-lime-100',   border:'border-lime-300',   text:'text-lime-800'},
+  Religion:   {bg:'bg-slate-100',  border:'border-slate-300',  text:'text-slate-700'},
+  Elternabend:{bg:'bg-red-100',    border:'border-red-300',    text:'text-red-800'},
+};
+
+const STUDENT_SCHEDULE_6A = {
+  Mo: [{p:1,f:'Mathematik',r:'R204',t:'Fr. Schmidt'},{p:2,f:'Deutsch',r:'R102',t:'Hr. Braun'},{p:3,f:'Englisch',r:'R105',t:'Fr. Weber'},{p:4,f:'Sport',r:'Halle',t:'Fr. Koch'},{p:5,f:'Religion',r:'R103',t:'Fr. Bauer'}],
+  Di: [{p:1,f:'Deutsch',r:'R102',t:'Hr. Braun'},{p:2,f:'Mathematik',r:'R204',t:'Fr. Schmidt'},{p:3,f:'Biologie',r:'R301',t:'Hr. Lange'},{p:4,f:'Englisch',r:'R105',t:'Fr. Weber'},{p:6,f:'Musik',r:'R106',t:'Fr. Hofmann'}],
+  Mi: [{p:2,f:'Englisch',r:'R105',t:'Fr. Weber'},{p:3,f:'Mathematik',r:'R204',t:'Fr. Schmidt'},{p:4,f:'Geschichte',r:'R108',t:'Hr. Braun'},{p:5,f:'Kunst',r:'R201',t:'Fr. Hofmann'}],
+  Do: [{p:1,f:'Mathematik',r:'R204',t:'Fr. Schmidt'},{p:2,f:'Sport',r:'Halle',t:'Fr. Koch'},{p:3,f:'Deutsch',r:'R102',t:'Hr. Braun'},{p:4,f:'Englisch',r:'R105',t:'Fr. Weber'},{p:5,f:'Physik',r:'R302',t:'Hr. Klein'}],
+  Fr: [{p:1,f:'Biologie',r:'R301',t:'Hr. Lange'},{p:2,f:'Deutsch',r:'R102',t:'Hr. Braun'},{p:3,f:'Kunst',r:'R201',t:'Fr. Hofmann'},{p:4,f:'Erdkunde',r:'R108',t:'Hr. Müller'},{p:5,f:'Englisch',r:'R105',t:'Fr. Weber'}],
+};
+
+const TEACHER_EVENING_EVENTS = {
+  Do: [{time:'19:00', title:'Elternabend', k:'Klasse 6A', r:'Aula'}],
+};
+
+const ALL_LESSONS = [
+  // ── 1. Stunde ──
+  {p:1,f:'Mathematik',k:'6A',r:'R204',t:'Fr. Schmidt'},
+  {p:1,f:'Deutsch',   k:'5A',r:'R102',t:'Hr. Braun'},
+  {p:1,f:'Englisch',  k:'8A',r:'R105',t:'Fr. Weber'},
+  {p:1,f:'Sport',     k:'5B',r:'Halle',t:'Fr. Koch'},
+  {p:1,f:'Biologie',  k:'7A',r:'R301',t:'Hr. Lange'},
+  {p:1,f:'Erdkunde',  k:'8B',r:'R108',t:'Hr. Müller'},
+  {p:1,f:'Kunst',     k:'6B',r:'R201',t:'Fr. Hofmann'},
+  {p:1,f:'Religion',  k:'7B',r:'R103',t:'Fr. Bauer'},
+  // ── 2. Stunde ──
+  {p:2,f:'Sport',     k:'6A',r:'Halle',t:'Fr. Koch'},
+  {p:2,f:'Geschichte',k:'7B',r:'R102',t:'Hr. Braun'},
+  {p:2,f:'Englisch',  k:'7A',r:'R105',t:'Fr. Weber'},
+  {p:2,f:'Biologie',  k:'5A',r:'R301',t:'Hr. Lange'},
+  {p:2,f:'Mathematik',k:'8B',r:'R103',t:'Hr. Müller'},
+  {p:2,f:'Musik',     k:'5B',r:'R106',t:'Fr. Hofmann'},
+  {p:2,f:'Deutsch',   k:'8A',r:'R108',t:'Fr. Bauer'},
+  // ── 3. Stunde ──
+  {p:3,f:'Deutsch',   k:'6A',r:'R102',t:'Hr. Braun'},
+  {p:3,f:'Englisch',  k:'5A',r:'R105',t:'Fr. Weber'},
+  {p:3,f:'Sport',     k:'6B',r:'Halle',t:'Fr. Koch'},
+  {p:3,f:'Biologie',  k:'8C',r:'R301',t:'Hr. Lange'},
+  {p:3,f:'Geschichte',k:'7A',r:'R108',t:'Hr. Müller'},
+  {p:3,f:'Kunst',     k:'7B',r:'R201',t:'Fr. Hofmann'},
+  {p:3,f:'Mathematik',k:'8A',r:'R103',t:'Fr. Bauer'},
+  // ── 4. Stunde ──
+  {p:4,f:'Mathematik',k:'7B',r:'R204',t:'Fr. Schmidt'},
+  {p:4,f:'Englisch',  k:'6A',r:'R105',t:'Fr. Weber'},
+  {p:4,f:'Deutsch',   k:'8A',r:'R102',t:'Hr. Braun'},
+  {p:4,f:'Sport',     k:'7A',r:'Halle',t:'Hr. Lange'},
+  {p:4,f:'Mathematik',k:'5A',r:'R103',t:'Hr. Müller'},
+  {p:4,f:'Erdkunde',  k:'8C',r:'R108',t:'Fr. Bauer'},
+  {p:4,f:'Kunst',     k:'5B',r:'R201',t:'Fr. Hofmann'},
+  // ── 5. Stunde ──
+  {p:5,f:'Physik',    k:'8C',r:'R301',t:'Fr. Schmidt'},
+  {p:5,f:'Physik',    k:'6A',r:'R302',t:'Hr. Klein'},
+  {p:5,f:'Geschichte',k:'6B',r:'R102',t:'Hr. Braun'},
+  {p:5,f:'Englisch',  k:'5B',r:'R105',t:'Fr. Weber'},
+  {p:5,f:'Sport',     k:'8A',r:'Halle',t:'Fr. Koch'},
+  {p:5,f:'Biologie',  k:'7A',r:'R301',t:'Hr. Lange'},
+  {p:5,f:'Erdkunde',  k:'7B',r:'R108',t:'Hr. Müller'},
+  {p:5,f:'Musik',     k:'8B',r:'R106',t:'Fr. Hofmann'},
+  // ── 6. Stunde ──
+  {p:6,f:'Deutsch',   k:'7A',r:'R102',t:'Hr. Braun'},
+  {p:6,f:'Englisch',  k:'8B',r:'R105',t:'Fr. Weber'},
+  {p:6,f:'Mathematik',k:'5A',r:'R103',t:'Fr. Koch'},
+  {p:6,f:'Biologie',  k:'6B',r:'R301',t:'Hr. Lange'},
+  {p:6,f:'Geschichte',k:'8A',r:'R108',t:'Hr. Müller'},
+  {p:6,f:'Musik',     k:'6B',r:'R106',t:'Fr. Hofmann'},
+  // ── 7. Stunde ──
+  {p:7,f:'Deutsch',   k:'8B',r:'R102',t:'Hr. Braun'},
+  {p:7,f:'Sport',     k:'7B',r:'Halle',t:'Fr. Koch'},
+  {p:7,f:'Biologie',  k:'5A',r:'R301',t:'Hr. Lange'},
+  {p:7,f:'Mathematik',k:'6B',r:'R103',t:'Hr. Müller'},
+];
+
+const TEACHER_STEPS = [
+  { time: '07:20', label: 'Tagesstart' },
+  { time: '07:40', label: 'Vor der Std.' },
+  { time: '07:45', label: 'Anwesenheit' },
+  { time: '07:50', label: 'Stunde' },
+];
+
+function StundeScreen({ absent, sickStudents, haText, setHaText, dateChoice, setDateChoice }) {
+  const [subTab, setSubTab] = useState('anwesenheit');
+  const [leftEarly, setLeftEarly] = useState({});
+  const [forgotHw, setForgotHw] = useState({});
+  const [haSaved, setHaSaved] = useState(false);
+
+  const sick = sickStudents || new Set();
+  const presentStudents = STUDENTS.filter(s => !absent[s.id] && !sick.has(s.id));
+
+  const STUNDE_TABS = [
+    {key:'anwesenheit', icon:'👥', label:'Anwes.'},
+    {key:'vergessen',   icon:'📋', label:'HA vergessen'},
+    {key:'neue-ha',     icon:'📚', label:'Neue HA'},
+    {key:'foto',        icon:'📷', label:'Foto'},
+  ];
+
+  return (
+    <div style={{height:520}} className="flex flex-col">
+      <div className="bg-white px-4 py-2.5 border-b border-slate-100 flex-shrink-0">
+        <p className="text-sm font-bold text-slate-900">Stunde</p>
+        <p className="text-xs text-slate-400">Mathematik · 6A · Do, 14. Mai</p>
+      </div>
+      <div className="bg-white border-b border-slate-100 flex flex-shrink-0">
+        {STUNDE_TABS.map(t => (
+          <button key={t.key} onClick={() => setSubTab(t.key)}
+            className={`flex-1 py-2 text-center transition-all border-b-2
+              ${subTab === t.key ? 'border-blue-500 text-blue-700' : 'border-transparent text-slate-400'}`}>
+            <span className="block text-base leading-none">{t.icon}</span>
+            <span className="block text-[9px] font-semibold mt-0.5">{t.label}</span>
+          </button>
+        ))}
+      </div>
+      <div className="flex-1 overflow-y-auto">
+        {subTab === 'anwesenheit' && (
+          <div className="px-3 py-2">
+            <div className="bg-amber-50 border border-amber-100 rounded-xl px-3 py-1.5 mb-2">
+              <p className="text-[11px] text-amber-700 font-medium">Antippen wenn Schüler früher gegangen ist</p>
+            </div>
+            <div className="space-y-1">
+              {presentStudents.map(s => {
+                const left = leftEarly[s.id];
+                return (
+                  <button key={s.id} onClick={() => setLeftEarly(l => ({...l, [s.id]: !l[s.id]}))}
+                    className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2 border text-left transition-all
+                      ${left ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-100'}`}>
+                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0
+                      ${left ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-600'}`}>
+                      {left ? '↩' : '✓'}
+                    </div>
+                    <span className={`text-sm flex-1 ${left ? 'text-amber-800' : 'text-slate-700'}`}>{s.name}</span>
+                    {left && <span className="text-[10px] bg-amber-100 text-amber-700 rounded-full px-1.5 py-0.5 font-bold">früher gegangen</span>}
+                  </button>
+                );
+              })}
+              {presentStudents.length === 0 && (
+                <p className="text-center text-slate-400 text-sm py-8">Alle Schüler abwesend</p>
+              )}
+            </div>
+          </div>
+        )}
+        {subTab === 'vergessen' && (
+          <div className="px-3 py-2">
+            <div className="bg-blue-50 border border-blue-100 rounded-xl px-3 py-1.5 mb-2">
+              <p className="text-[11px] text-blue-700 font-medium">Antippen wenn HA nicht mitgebracht</p>
+              {Object.values(forgotHw).filter(Boolean).length > 0 && (
+                <p className="text-[11px] text-blue-600 font-semibold mt-0.5">{Object.values(forgotHw).filter(Boolean).length} ohne HA</p>
+              )}
+            </div>
+            <div className="space-y-1">
+              {presentStudents.map(s => {
+                const forgot = forgotHw[s.id];
+                return (
+                  <button key={s.id} onClick={() => setForgotHw(f => ({...f, [s.id]: !f[s.id]}))}
+                    className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2 border text-left transition-all
+                      ${forgot ? 'bg-red-50 border-red-200' : 'bg-white border-slate-100'}`}>
+                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0
+                      ${forgot ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'}`}>
+                      {forgot ? '✗' : '✓'}
+                    </div>
+                    <span className={`text-sm flex-1 ${forgot ? 'text-red-700' : 'text-slate-700'}`}>{s.name}</span>
+                    {forgot && <span className="text-[10px] bg-red-100 text-red-700 rounded-full px-1.5 py-0.5 font-bold">HA vergessen</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        {subTab === 'neue-ha' && (
+          <div className="p-4">
+            {haSaved ? (
+              <div className="flex flex-col items-center gap-3 mt-4 slide-in">
+                <div className="w-14 h-14 rounded-full bg-emerald-100 flex items-center justify-center text-2xl">✓</div>
+                <p className="font-bold text-slate-900">Gespeichert</p>
+                <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-3 w-full">
+                  <p className="text-sm font-semibold text-slate-900">{haText || 'S. 47 Nr. 3–8'}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">fällig {dateChoice || 'Morgen'}</p>
+                </div>
+                <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-2.5 w-full text-center">
+                  <p className="text-xs font-semibold text-emerald-700">28 Schüler wurden benachrichtigt</p>
+                </div>
+                <button onClick={() => { setHaSaved(false); setHaText(''); setDateChoice(null); }}
+                  className="text-xs text-slate-400 hover:text-slate-600">Neue HA eintragen</button>
+              </div>
+            ) : (
+              <>
+                <div className="bg-blue-50 border border-blue-100 rounded-xl px-3 py-2 flex items-center gap-2 mb-4">
+                  <div className="w-1.5 h-1.5 rounded-full bg-blue-500"/>
+                  <p className="text-xs text-blue-700 font-medium">Mathematik · 6A · vorausgefüllt</p>
+                </div>
+                <div className="mb-4">
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">Was?</label>
+                  <input value={haText} onChange={e => setHaText(e.target.value)}
+                    placeholder="z.B. S. 47 Nr. 3–8"
+                    className="w-full border border-slate-200 rounded-xl px-3 py-3 text-sm bg-white focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+                </div>
+                <div className="mb-4">
+                  <label className="block text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5">Bis wann?</label>
+                  <div className="flex gap-2">
+                    {['Morgen','Übermorgen','Freitag'].map(d => (
+                      <button key={d} onClick={() => setDateChoice(d)}
+                        className={`flex-1 py-2.5 rounded-xl text-sm font-bold border transition-all ${dateChoice===d ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200'}`}>
+                        {d}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button onClick={() => { if (haText.trim() && dateChoice) setHaSaved(true); }}
+                  className={`w-full py-3.5 rounded-2xl font-bold text-sm transition-all ${haText.trim() && dateChoice ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-400'}`}>
+                  Speichern
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {subTab === 'foto' && (
+          <div className="p-4 flex flex-col items-center gap-4 mt-2">
+            <div className="w-full bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden relative" style={{aspectRatio:'4/3'}}>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-4xl mb-2">📷</span>
+                <p className="text-white/50 text-xs">Tafel · Aufgabe · Tafelanschrieb</p>
+              </div>
+              <div className="absolute top-3 right-3 w-2 h-2 rounded-full bg-red-500 opacity-75"/>
+            </div>
+            <button className="w-full py-3 rounded-2xl font-bold text-sm bg-slate-700 text-white border border-slate-600">
+              📷 Foto aufnehmen
+            </button>
+            <div className="bg-blue-900/40 border border-blue-500/20 rounded-xl p-3 w-full text-center">
+              <p className="text-xs text-blue-300 font-semibold">In voller Implementierung:</p>
+              <p className="text-xs text-blue-400/80 mt-0.5">Automatisch in Klassenordner hochgeladen · für alle Schüler sichtbar</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TeacherScreen({ step, haText, setHaText, dateChoice, setDateChoice, absent, setAbsent, onAttendanceDone, onHaClick, sickStudents, reasons, setReasons, todayNote, calendarEntries }) {
+  const lockBg = 'linear-gradient(160deg,#1e3a5f 0%,#0f172a 100%)';
+
+  if (step === 0) return (
+    <div style={{minHeight:520, background: lockBg}}>
+      <div className="px-6 pt-8 pb-3">
+        <p className="text-white/50 text-xs">Donnerstag, 14. Mai</p>
+        <p className="text-white font-extralight text-4xl mt-1">07:20</p>
+      </div>
+      <Notification icon="🎓" iconBg="bg-blue-600">
+        <p className="text-sm font-bold text-slate-900">Guten Morgen, Frau Schmidt</p>
+        <div className="mt-2 space-y-1.5">
+          {[
+            {std:'1.',t:'07:45',f:'Mathematik 6A',r:'R204'},
+            {std:'4.',t:'10:25',f:'Mathematik 7B',r:'R204'},
+            {std:'5.',t:'11:25',f:'Physik 8C',    r:'R301'},
+          ].map(l => (
+            <div key={l.std} className="flex items-center gap-2 text-xs">
+              <span className="text-slate-400 w-5">{l.std}</span>
+              <span className="text-slate-400 w-10 font-mono">{l.t}</span>
+              <span className="text-slate-800 font-medium flex-1">{l.f}</span>
+              <span className="text-slate-400">{l.r}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 pt-2 border-t border-slate-100">
+          <p className="text-xs font-semibold text-slate-600 mb-1">Termine heute</p>
+          {[...CALENDAR_EVENTS, ...(calendarEntries||[]).filter(e=>e.date===TODAY_DATE)].map((e,i) => (
+            <div key={i} className="flex items-center gap-2 text-xs mb-0.5">
+              <span className="text-slate-400 font-mono w-10 flex-shrink-0">{e.time}</span>
+              <span className="text-slate-700">{e.title}{e.room ? ` · ${e.room}` : ''}</span>
+            </div>
+          ))}
+        </div>
+        {todayNote && (
+          <div className="mt-2 pt-2 border-t border-slate-100">
+            <p className="text-xs font-semibold text-slate-600 mb-0.5">📌 Notiz</p>
+            <p className="text-xs text-slate-700">{todayNote}</p>
+          </div>
+        )}
+      </Notification>
+    </div>
+  );
+
+  if (step === 1) return (
+    <div style={{minHeight:520, background: lockBg}}>
+      <div className="px-6 pt-8 pb-3">
+        <p className="text-white/50 text-xs">Donnerstag, 14. Mai</p>
+        <p className="text-white font-extralight text-4xl mt-1">07:40</p>
+      </div>
+      <Notification icon="🎓" iconBg="bg-blue-600">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-bold text-blue-700">In 5 Min · R204</p>
+          <span className="text-[11px] bg-blue-100 text-blue-700 rounded-full px-2 py-0.5 font-bold">⏱ 5 Min</span>
+        </div>
+        <p className="text-sm font-semibold text-slate-900 mt-0.5">Mathematik 6A</p>
+        <div className="mt-2 pt-2 border-t border-slate-100 space-y-0.5">
+          <p className="text-xs text-slate-500"><span className="font-semibold text-slate-700">Letztes Mal</span> · Di, 12. Mai</p>
+          <p className="text-xs text-slate-600">Gleichungen — Einführung</p>
+        </div>
+        <div className="mt-2 pt-2 border-t border-slate-100">
+          <p className="text-xs text-slate-500 mb-0.5"><span className="font-semibold text-slate-700">HA fällig</span> heute</p>
+          <p className="text-xs text-slate-600">S. 47 Nr. 3–8</p>
+        </div>
+        <button
+          onClick={onHaClick}
+          className="mt-3 w-full bg-blue-600 text-white text-xs font-bold rounded-xl py-2.5"
+        >
+          📚 Hausaufgabe hinzufügen
+        </button>
+      </Notification>
+    </div>
+  );
+
+  if (step === 2) {
+    const sick = sickStudents || new Set();
+    const totalAbsent = STUDENTS.filter(s => !!absent[s.id] || sick.has(s.id)).length;
+    const krankmeldungen = STUDENTS.filter(s => sick.has(s.id)).length;
+    const presentCount = STUDENTS.length - totalAbsent;
+    return (
+      <div style={{height:520}} className="flex flex-col">
+        <div className="bg-white px-4 py-3 flex items-center justify-between border-b border-slate-100 flex-shrink-0">
+          <div>
+            <p className="text-sm font-bold text-slate-900">Anwesenheit</p>
+            <p className="text-xs text-slate-400">Mathematik · 6A · Do, 14. Mai</p>
+          </div>
+          <div className="text-right">
+            <p className="text-xs font-semibold text-emerald-600">{presentCount} anwesend</p>
+            {totalAbsent > 0 && <p className="text-xs font-semibold text-red-500">{totalAbsent} abwesend</p>}
+          </div>
+        </div>
+        <div className="mx-3 mt-2 mb-1 flex-shrink-0 space-y-1">
+          {krankmeldungen > 0 && (
+            <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">
+              <p className="text-[11px] text-amber-700 font-medium">🤒 {krankmeldungen} Krankmeldung{krankmeldungen > 1 ? 'en' : ''} vom Sekretariat — bereits vorgemerkt</p>
+            </div>
+          )}
+          <div className="bg-blue-50 border border-blue-100 rounded-xl px-3 py-1.5">
+            <p className="text-[11px] text-blue-700 font-medium">Abwesend antippen · Begründung wählen · letzte Begründung vorausgewählt</p>
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto px-3 py-1">
+          {STUDENTS.map(s => {
+            const isKrank = sick.has(s.id);
+            const isAbsent = !!absent[s.id];
+            const reason = reasons ? reasons[s.id] : null;
+            const lastReason = LAST_REASONS[s.id];
+            const reasonDef = REASONS.find(r => r.key === reason);
+
+            function handleToggle() {
+              if (isKrank) return;
+              if (isAbsent) {
+                setAbsent(a => ({...a, [s.id]: false}));
+                if (setReasons) setReasons(r => { const n={...r}; delete n[s.id]; return n; });
+              } else {
+                setAbsent(a => ({...a, [s.id]: true}));
+                if (setReasons && lastReason) setReasons(r => ({...r, [s.id]: lastReason}));
+              }
+            }
+
+            return (
+              <div key={s.id} className="mb-1">
+                <button onClick={handleToggle}
+                  className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2 border text-left transition-all
+                    ${isKrank ? 'bg-amber-50 border-amber-200' :
+                      isAbsent ? 'bg-red-50 border-red-200' :
+                      'bg-white border-slate-100'}`}>
+                  <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0
+                    ${isKrank ? 'bg-amber-100' : isAbsent ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'}`}>
+                    {isKrank ? '🤒' : isAbsent ? '✗' : '✓'}
+                  </div>
+                  <span className={`text-sm flex-1 ${isKrank ? 'text-amber-800 font-semibold' : isAbsent ? 'text-red-700 font-semibold' : 'text-slate-700'}`}>{s.name}</span>
+                  {isKrank && <span className="text-[10px] bg-amber-100 text-amber-700 rounded-full px-1.5 py-0.5 font-bold">krank</span>}
+                  {!isKrank && isAbsent && reasonDef && <span className={`text-[10px] rounded-full px-1.5 py-0.5 font-bold ${reasonDef.cls}`}>{reasonDef.label}</span>}
+                  {!isKrank && isAbsent && !reason && <span className="text-[10px] bg-slate-100 text-slate-500 rounded-full px-1.5 py-0.5 font-bold">Grund?</span>}
+                </button>
+                {isAbsent && !isKrank && (
+                  <div className="flex flex-wrap gap-1 pl-9 pr-2 pt-1 pb-1">
+                    {REASONS.map(r => {
+                      const isSelected = reason === r.key;
+                      const isDefault = lastReason === r.key && !isSelected;
+                      return (
+                        <button key={r.key}
+                          onClick={() => setReasons && setReasons(rs => ({...rs, [s.id]: r.key}))}
+                          className={`text-[10px] px-2 py-1 rounded-full font-medium border transition-all
+                            ${isSelected ? r.cls : isDefault ? 'bg-slate-50 text-slate-600 border-slate-300 border-dashed' : 'bg-white text-slate-400 border-slate-200'}`}>
+                          {r.label}{isDefault ? ' ←' : ''}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <div className="p-3 bg-white border-t border-slate-100 flex-shrink-0">
+          <button onClick={onAttendanceDone}
+            className="w-full py-3 rounded-2xl font-bold text-sm bg-blue-600 text-white">
+            Fertig{totalAbsent > 0 ? ` · ${totalAbsent} abwesend` : ' · alle anwesend'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (step === 3) return (
+    <StundeScreen absent={absent} sickStudents={sickStudents} haText={haText} setHaText={setHaText} dateChoice={dateChoice} setDateChoice={setDateChoice} />
+  );
+
+  return null;
+}
+
+function TeacherDemo({ sickStudents, dayNotes, calendarEntries }) {
+  const [step, setStep] = useState(0);
+  const [haText, setHaText] = useState('');
+  const [dateChoice, setDateChoice] = useState(null);
+  const [absent, setAbsent] = useState({});
+  const [reasons, setReasons] = useState({});
+
+  const explanations = [
+    <span>Frau Schmidt sieht morgens ihre 3 Stunden <strong>und heutige Termine</strong> per Push — ohne die App zu öffnen. Aufwand: 0.</span>,
+    <span>5 Minuten vorher: Raum, was zuletzt dran war, welche HA fällig ist — und <strong>der HA-Button bereits bereit</strong>. Aufwand: 0.</span>,
+    <span>Abwesend antippen — <strong>letzte Begründung automatisch vorausgewählt</strong> (gestrichelter Rahmen). Krank-gemeldete sind gesperrt.</span>,
+    <span>Vier Bereiche in einer Stunde: Anwesenheit nachmelden, HA-Vergessen markieren, neue HA aufgeben, Foto hochladen. <strong>Alles an einem Ort.</strong></span>,
+  ];
+
+  function handleAttendanceDone() { setStep(3); }
+
+  return (
+    <div className="flex flex-col items-center gap-5 py-8">
+      <div className="text-center">
+        <p className="text-white font-bold text-xl">Lehrkraft-Workflow</p>
+        <p className="text-slate-400 text-sm">Frau Schmidt · Mathematik & Physik · Tablet/Handy</p>
+      </div>
+
+      {/* Step tabs */}
+      <div className="flex gap-1 bg-white/5 p-1 rounded-2xl">
+        {TEACHER_STEPS.map((s, i) => (
+          <button key={i} onClick={() => { setStep(i); if(i < 2) { setHaText(''); setDateChoice(null); setAbsent({}); setReasons({}); } }}
+            className={`flex flex-col items-center px-2.5 py-2 rounded-xl text-xs transition-all ${step===i ? 'bg-white text-slate-900 font-bold shadow' : 'text-slate-400 hover:text-white'}`}>
+            <span className="font-mono text-[10px] mb-0.5 opacity-70">{s.time}</span>
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Phone */}
+      <div>
+        <PhoneFrame>
+          <TeacherScreen
+            step={step} haText={haText} setHaText={setHaText}
+            dateChoice={dateChoice} setDateChoice={setDateChoice}
+            absent={absent} setAbsent={setAbsent}
+            onAttendanceDone={handleAttendanceDone}
+            onHaClick={() => setStep(3)}
+            sickStudents={sickStudents}
+            reasons={reasons} setReasons={setReasons}
+            todayNote={dayNotes && dayNotes[TODAY_DATE]}
+            calendarEntries={calendarEntries}
+          />
+        </PhoneFrame>
+      </div>
+
+      {/* Nav */}
+      <div className="flex items-center gap-8">
+        <button onClick={() => setStep(s => Math.max(0, s-1))} disabled={step===0}
+          className="text-slate-400 hover:text-white disabled:opacity-20 text-sm transition-colors">
+          ← Zurück
+        </button>
+        <div className="flex gap-2">
+          {TEACHER_STEPS.map((_,i) => (
+            <button key={i} onClick={() => setStep(i)}
+              className={`h-2 rounded-full transition-all ${step===i ? 'bg-white w-6' : 'bg-white/25 w-2'}`}/>
+          ))}
+        </div>
+        <button id="step-next" onClick={() => setStep(s => Math.min(TEACHER_STEPS.length-1, s+1))} disabled={step===TEACHER_STEPS.length-1}
+          className="text-slate-400 hover:text-white disabled:opacity-20 text-sm transition-colors">
+          Weiter →
+        </button>
+      </div>
+
+      {/* Explanation */}
+      <p className="text-slate-400 text-sm text-center max-w-xs leading-relaxed">
+        {explanations[step]}
+      </p>
+    </div>
+  );
+}
+
+/* ─── STUDENT DEMO ─────────────────────────────────────────── */
+const STUDENT_STEPS = [
+  { time: '20:00', label: 'Abend-Push' },
+  { time: '07:15', label: 'Morgen-Push' },
+  { time: 'immer', label: 'HA-Liste' },
+];
+
+function StudentScreen({ step, checked, setChecked }) {
+  const lockBg = 'linear-gradient(160deg,#064e3b 0%,#0f172a 100%)';
+
+  const hw = [
+    {id:1, subj:'Mathematik', text:'S. 47 Nr. 3–8',           due:'Heute'},
+    {id:2, subj:'Deutsch',    text:'Aufsatz überarbeiten',     due:'Heute'},
+    {id:3, subj:'Englisch',   text:'Vokabeln Unit 5',          due:'Morgen'},
+    {id:4, subj:'Biologie',   text:'S. 62 Fragen',             due:'Freitag'},
+  ];
+  const colors = {
+    Mathematik:'bg-blue-100 text-blue-700',
+    Deutsch:'bg-purple-100 text-purple-700',
+    Englisch:'bg-amber-100 text-amber-700',
+    Biologie:'bg-emerald-100 text-emerald-700',
+  };
+
+  if (step === 0) return (
+    <div style={{minHeight:520, background: lockBg}}>
+      <div className="px-6 pt-8 pb-3">
+        <p className="text-white/50 text-xs">Mittwoch, 13. Mai</p>
+        <p className="text-white font-extralight text-4xl mt-1">20:00</p>
+      </div>
+      <Notification icon="🎓" iconBg="bg-emerald-600">
+        <p className="text-sm font-bold text-slate-900">Morgen · Donnerstag, 14. Mai</p>
+        <div className="mt-2 flex flex-wrap gap-1">
+          {['Mathe','Deutsch','Englisch','Sport','Physik','Bio'].map(f => (
+            <span key={f} className="text-[11px] bg-slate-100 text-slate-600 rounded-full px-2 py-0.5">{f}</span>
+          ))}
+        </div>
+        <div className="mt-2 pt-2 border-t border-slate-100">
+          <p className="text-xs font-semibold text-slate-700 mb-1">Mitnehmen</p>
+          <p className="text-xs text-slate-600">📐 Taschenrechner <span className="text-slate-400">(Mathe)</span></p>
+          <p className="text-xs text-slate-600 mt-0.5">👟 Sportzeug <span className="text-slate-400">(Sport)</span></p>
+        </div>
+        <div className="mt-2 pt-2 border-t border-slate-100">
+          <p className="text-xs font-semibold text-slate-700 mb-1">Hausaufgaben fällig</p>
+          <p className="text-xs text-slate-600">· Mathe: S. 47 Nr. 3–8</p>
+          <p className="text-xs text-slate-600 mt-0.5">· Deutsch: Aufsatz überarbeiten</p>
+        </div>
+      </Notification>
+      <div className="mx-3 mt-2 bg-white/8 rounded-xl p-2.5">
+        <p className="text-[11px] text-white/40 text-center">Push täglich 20 Uhr. Nur wenn morgen Schule ist.</p>
+      </div>
+    </div>
+  );
+
+  if (step === 1) return (
+    <div style={{minHeight:520, background: lockBg}}>
+      <div className="px-6 pt-8 pb-3">
+        <p className="text-white/50 text-xs">Donnerstag, 14. Mai</p>
+        <p className="text-white font-extralight text-4xl mt-1">07:15</p>
+      </div>
+
+      {/* Substitution — highlighted */}
+      <Notification icon="🎓" iconBg="bg-emerald-600" accent>
+        <p className="text-sm font-bold text-amber-800">Deine 3. Stunde fällt aus</p>
+        <p className="text-xs text-amber-700 mt-0.5">Biologie · Herr Lange · krank</p>
+        <div className="mt-2 pt-2 border-t border-amber-200">
+          <p className="text-xs text-slate-600">
+            Nächste Stunde: <strong>Sport 10:25 · Halle</strong>
+          </p>
+        </div>
+      </Notification>
+
+      <div className="mx-3 mt-2 bg-white/8 rounded-2xl p-3">
+        <p className="text-[11px] text-white/60 font-semibold mb-1.5">Rest unverändert</p>
+        <div className="space-y-1">
+          {[
+            {s:'1.',f:'Mathematik',r:'R204',hi:false},
+            {s:'2.',f:'Deutsch',   r:'R101',hi:false},
+            {s:'4.',f:'Sport',     r:'Halle',hi:true},
+            {s:'5.',f:'Physik',    r:'R301',hi:false},
+          ].map(l => (
+            <div key={l.s} className="flex items-center gap-2 text-xs">
+              <span className="text-white/30 w-5">{l.s}</span>
+              <span className={`flex-1 ${l.hi ? 'text-white font-semibold' : 'text-white/60'}`}>{l.f}</span>
+              <span className="text-white/30">{l.r}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mx-3 mt-2 bg-white/5 rounded-xl p-2.5">
+        <p className="text-[11px] text-white/35 text-center">Normale Tage: kein Push. Kein Rauschen.</p>
+      </div>
+    </div>
+  );
+
+  if (step === 2) {
+    const groups = ['Heute','Morgen','Freitag'];
+    const byGroup = (g) => hw.filter(h => h.due === g);
+    return (
+      <div style={{minHeight:520}}>
+        <div className="bg-white px-4 py-3 border-b border-slate-100">
+          <p className="text-base font-bold text-slate-900">Hausaufgaben</p>
+          <p className="text-xs text-slate-400">{hw.filter(h => !checked[h.id]).length} offen · tippen zum abhaken</p>
+        </div>
+        <div className="p-3 space-y-4">
+          {groups.map(g => (
+            <div key={g}>
+              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-1 mb-2">{g}</p>
+              <div className="space-y-2">
+                {byGroup(g).map(h => {
+                  const done = !!checked[h.id];
+                  return (
+                    <button key={h.id} onClick={() => setChecked(c => ({...c,[h.id]:!c[h.id]}))}
+                      className={`w-full flex items-start gap-3 bg-white rounded-2xl p-3 border text-left transition-all ${done ? 'border-slate-100 opacity-40' : 'border-slate-100 shadow-sm'}`}>
+                      <span className="text-lg leading-none mt-0.5">{done ? '✅' : '⬜'}</span>
+                      <div className="flex-1">
+                        <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${colors[h.subj]||'bg-slate-100 text-slate-600'}`}>{h.subj}</span>
+                        <p className={`text-sm font-medium mt-1 ${done ? 'line-through text-slate-400' : 'text-slate-800'}`}>{h.text}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return null;
+}
+
+function StudentDemo() {
+  const [step, setStep] = useState(0);
+  const [checked, setChecked] = useState({});
+
+  const explanations = [
+    <span>Abends um 20:00: Fächer, was einpacken, welche HA fällig. Ranzen packen mit Information. <strong>Kein App-Öffnen nötig.</strong></span>,
+    <span>Nur wenn sich etwas ändert — kein tägliches Rauschen. <strong>Der Moment, wo Schüler die App weiterempfehlen.</strong></span>,
+    <span>HA-Liste bei Bedarf. Tippen zum Abhaken. <strong>Leon trägt nichts ein — kommt alles vom Lehrer.</strong></span>,
+  ];
+
+  return (
+    <div className="flex flex-col items-center gap-5 py-8">
+      <div className="text-center">
+        <p className="text-white font-bold text-xl">Schüler-Workflow</p>
+        <p className="text-slate-400 text-sm">Leon Müller · Klasse 6A · nur Handy</p>
+      </div>
+
+      {/* Step tabs */}
+      <div className="flex gap-1.5 bg-white/5 p-1 rounded-2xl">
+        {STUDENT_STEPS.map((s, i) => (
+          <button key={i} onClick={() => setStep(i)}
+            className={`flex flex-col items-center px-4 py-2 rounded-xl text-xs transition-all ${step===i ? 'bg-white text-slate-900 font-bold shadow' : 'text-slate-400 hover:text-white'}`}>
+            <span className="font-mono text-[10px] mb-0.5 opacity-70">{s.time}</span>
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      <PhoneFrame>
+        <StudentScreen step={step} checked={checked} setChecked={setChecked} />
+      </PhoneFrame>
+
+      {/* Nav */}
+      <div className="flex items-center gap-8">
+        <button onClick={() => setStep(s => Math.max(0,s-1))} disabled={step===0}
+          className="text-slate-400 hover:text-white disabled:opacity-20 text-sm transition-colors">
+          ← Zurück
+        </button>
+        <div className="flex gap-2">
+          {STUDENT_STEPS.map((_,i) => (
+            <button key={i} onClick={() => setStep(i)}
+              className={`h-2 rounded-full transition-all ${step===i ? 'bg-white w-6' : 'bg-white/25 w-2'}`}/>
+          ))}
+        </div>
+        <button onClick={() => setStep(s => Math.min(STUDENT_STEPS.length-1,s+1))} disabled={step===STUDENT_STEPS.length-1}
+          className="text-slate-400 hover:text-white disabled:opacity-20 text-sm transition-colors">
+          Weiter →
+        </button>
+      </div>
+
+      <p className="text-slate-400 text-sm text-center max-w-xs leading-relaxed">
+        {explanations[step]}
+      </p>
+    </div>
+  );
+}
+
+/* ─── Schüler-Stundenplan ──────────────────────────────────── */
+function StudentTimetableView() {
+  const [viewMode, setViewMode] = useState('woche');
+  const [selectedDay, setSelectedDay] = useState(TODAY);
+
+  return (
+    <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-5 border border-white/10">
+      <div className="flex items-center justify-between mb-5">
+        <div>
+          <p className="text-white font-bold text-lg">Stundenplan</p>
+          <p className="text-slate-400 text-xs">Leon Müller · Klasse 6A · KW 20</p>
+        </div>
+        <div className="flex bg-white/10 p-0.5 rounded-xl gap-0.5">
+          {['tag','woche'].map(m => (
+            <button key={m} onClick={() => setViewMode(m)}
+              className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${viewMode===m ? 'bg-white text-slate-900 shadow' : 'text-white/60 hover:text-white'}`}>
+              {m === 'tag' ? 'Tag' : 'Woche'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {viewMode === 'woche' && (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse" style={{minWidth:500}}>
+            <thead>
+              <tr>
+                <th className="w-14" />
+                {DAYS.map(d => (
+                  <th key={d} className="pb-2 px-0.5">
+                    <div className={`py-2 rounded-xl text-xs font-bold text-center
+                      ${d === TODAY ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50' : 'text-slate-400'}`}>
+                      {d}
+                    </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {PERIODS.map(period => (
+                <tr key={period.num}>
+                  <td className="pr-3 py-0.5 text-right align-middle">
+                    <p className="text-[10px] font-bold text-slate-400">{period.num}.</p>
+                    <p className="text-[9px] text-slate-600 font-mono leading-tight">{period.time}</p>
+                  </td>
+                  {DAYS.map(day => {
+                    const lesson = (STUDENT_SCHEDULE_6A[day]||[]).find(l => l.p === period.num);
+                    const c = lesson ? (SUBJ_COLOR[lesson.f] || {bg:'bg-slate-100',border:'border-slate-300',text:'text-slate-700'}) : null;
+                    return (
+                      <td key={day} className="p-0.5 h-[52px] align-stretch">
+                        {lesson ? (
+                          <div className={`rounded-md px-1.5 py-1 border h-full flex flex-col justify-center ${c.bg} ${c.border} ${c.text}`}>
+                            <p className="font-bold text-[10px] leading-tight truncate">{lesson.f}</p>
+                            <p className="text-[9px] leading-tight opacity-60 truncate">{lesson.t}</p>
+                          </div>
+                        ) : (
+                          <div className={`h-full rounded-md border border-transparent ${day === TODAY ? 'bg-blue-500/5' : ''}`} />
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {viewMode === 'tag' && (
+        <div>
+          <div className="flex gap-1 mb-4">
+            {DAYS.map(d => (
+              <button key={d} onClick={() => setSelectedDay(d)}
+                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all
+                  ${selectedDay === d
+                    ? d === TODAY ? 'bg-blue-600 text-white' : 'bg-white/20 text-white'
+                    : 'text-slate-400 hover:text-white hover:bg-white/10'}`}>
+                {d}
+              </button>
+            ))}
+          </div>
+          <div className="space-y-1.5">
+            {PERIODS.map(period => {
+              const lesson = (STUDENT_SCHEDULE_6A[selectedDay]||[]).find(l => l.p === period.num);
+              const c = lesson ? (SUBJ_COLOR[lesson.f] || {bg:'bg-slate-100',border:'border-slate-300',text:'text-slate-700'}) : null;
+              return (
+                <div key={period.num} className="flex items-stretch gap-3">
+                  <div className="w-14 text-right flex-shrink-0 flex flex-col items-end justify-center">
+                    <p className="text-[11px] font-bold text-slate-400">{period.num}.</p>
+                    <p className="text-[10px] text-slate-500 font-mono">{period.time}</p>
+                  </div>
+                  <div className="flex-1 h-[60px]">
+                    {lesson ? (
+                      <div className={`rounded-xl px-3 py-2.5 border h-full ${c.bg} ${c.border} ${c.text}`}>
+                        <p className="font-bold text-sm leading-tight">{lesson.f}</p>
+                        <p className="text-xs opacity-70 mt-0.5">{lesson.t} · {lesson.r}</p>
+                      </div>
+                    ) : (
+                      <div className="h-full rounded-xl border border-dashed border-slate-700/60" />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─── Sekretariat Verwaltung ───────────────────────────────── */
+function VerwaltungSekretariat({ absentTeachers, schoolClosures, setSchoolClosures }) {
+  const [mgmtTab, setMgmtTab] = useState('uebersicht');
+
+  /* ── Übersicht state ── */
+  const [period,        setPeriod]       = useState(4);
+  const [fTeacher,      setFTeacher]     = useState('');
+  const [fSubject,      setFSubject]     = useState('');
+  const [fRoom,         setFRoom]        = useState('');
+  const [closureDate,   setClosureDate]  = useState('');
+  const [closureReason, setClosureReason]= useState('');
+
+  /* ── Lehrer state ── */
+  const [mTeachers,        setMTeachers]      = useState(TEACHERS.map(t => ({...t, sperrzeiten:{}})));
+  const [teacherForm,      setTeacherForm]    = useState({anrede:'Fr.', name:'', fach:[]});
+  const [expandedTeacher,  setExpandedTeacher]= useState(null);
+
+  /* ── Klassen state ── */
+  const FAECHER = ['Mathematik','Deutsch','Englisch','Physik','Biologie','Geschichte','Erdkunde','Sport','Musik','Kunst','Religion'];
+  const [mKlassen, setMKlassen] = useState([
+    {id:'6A', name:'6A', students:[1,2,3,4,5], faecher:{
+      Mathematik:'schmidt', Deutsch:'braun', Englisch:'weber', Sport:'koch',
+      Biologie:'lange', Geschichte:'braun', Physik:'klein', Musik:'hofmann',
+      Kunst:'hofmann', Religion:'bauer', Erdkunde:'mueller'
+    }},
+    {id:'7B', name:'7B', students:[6,7,8,9,10], faecher:{
+      Mathematik:'schmidt', Deutsch:'braun', Englisch:'weber', Sport:'koch',
+      Biologie:'lange', Geschichte:'mueller', Physik:'klein', Musik:'hofmann',
+      Kunst:'hofmann', Religion:'bauer', Erdkunde:'mueller'
+    }},
+    {id:'8C', name:'8C', students:[11,12,13,14,15], faecher:{
+      Mathematik:'mueller', Deutsch:'bauer', Englisch:'weber', Sport:'koch',
+      Biologie:'lange', Geschichte:'braun', Physik:'schmidt', Musik:'hofmann',
+      Kunst:'hofmann', Religion:'bauer', Erdkunde:'mueller'
+    }},
+  ]);
+  const [klasseForm,      setKlasseForm]    = useState('');
+  const [expandedKlasse,  setExpandedKlasse]= useState(null);
+
+  /* ── Schüler state ── */
+  const [mStudents,   setMStudents]  = useState(
+    STUDENTS.map(s => ({...s, klasse: s.id <= 5 ? '6A' : s.id <= 10 ? '7B' : '8C'}))
+  );
+  const [studentForm, setStudentForm]= useState({name:'', klasse:''});
+
+  /* ── Räume state ── */
+  const [mRooms, setMRooms] = useState([
+    {id:'R102',  capacity:30,  type:'Klassenraum'},
+    {id:'R103',  capacity:30,  type:'Klassenraum'},
+    {id:'R105',  capacity:28,  type:'Klassenraum'},
+    {id:'R106',  capacity:24,  type:'Musikraum'},
+    {id:'R108',  capacity:30,  type:'Klassenraum'},
+    {id:'R201',  capacity:20,  type:'Kunstraum'},
+    {id:'R204',  capacity:32,  type:'Klassenraum'},
+    {id:'R301',  capacity:26,  type:'Fachraum'},
+    {id:'R302',  capacity:24,  type:'Fachraum'},
+    {id:'Halle', capacity:100, type:'Sporthalle'},
+    {id:'Aula',  capacity:200, type:'Aula'},
+  ]);
+  const [roomForm, setRoomForm] = useState({id:'', capacity:'', type:'Klassenraum'});
+
+  /* ── Constants ── */
+  const CLOSURE_REASONS = ['Lehrerkonferenz','Pädagogischer Tag','Brückentag','Heizungsausfall','Unwetter','Sonstiges'];
+  const ROOM_TYPES      = ['Klassenraum','Fachraum','Sporthalle','Musikraum','Kunstraum','Computerraum','Aula','Sonstiges'];
+  const MGMT_TABS = [
+    ['uebersicht','📊 Übersicht'],
+    ['lehrer',    '👩‍🏫 Lehrer'],
+    ['schueler',  '🎒 Schüler'],
+    ['raeume',    '🏛 Räume'],
+    ['klassen',   '📋 Klassen'],
+  ];
+
+  /* ── Computed ── */
+  const absentNames     = new Set(Object.keys(absentTeachers||{}).map(id => (TEACHERS.find(t => t.id === id)||{}).name).filter(Boolean));
+  const allTeacherNames = [...new Set(ALL_LESSONS.map(l => l.t))].sort();
+  const allSubjects     = [...new Set(ALL_LESSONS.map(l => l.f))].sort();
+  const allRoomIds      = [...new Set(ALL_LESSONS.map(l => l.r))].sort();
+  const results  = ALL_LESSONS.filter(l => l.p === period && (!fTeacher || l.t === fTeacher) && (!fSubject || l.f === fSubject) && (!fRoom || l.r === fRoom));
+  const hasFilter = fTeacher || fSubject || fRoom;
+
+  /* ── Helpers ── */
+  function addClosure() {
+    if (!closureDate) return;
+    setSchoolClosures(prev => ({...prev, [closureDate]: closureReason || 'Schulschließung'}));
+    setClosureDate(''); setClosureReason('');
+  }
+  function toggleSperr(teacherId, day, pNum) {
+    const key = `${day}-${pNum}`;
+    setMTeachers(prev => prev.map(t => {
+      if (t.id !== teacherId) return t;
+      const sz = {...t.sperrzeiten};
+      if (sz[key]) delete sz[key]; else sz[key] = true;
+      return {...t, sperrzeiten: sz};
+    }));
+  }
+  function addTeacher() {
+    if (!teacherForm.name.trim()) return;
+    const id = teacherForm.name.toLowerCase().replace(/\s+/g,'') + '_' + Date.now();
+    const fachStr = teacherForm.fach.join(' / ') || '—';
+    setMTeachers(prev => [...prev, {id, anrede:teacherForm.anrede, name:`${teacherForm.anrede} ${teacherForm.name}`, fach:fachStr, sperrzeiten:{}}]);
+    setTeacherForm({anrede:'Fr.', name:'', fach:[]});
+  }
+  function addStudent() {
+    if (!studentForm.name.trim()) return;
+    const id = Math.max(0, ...mStudents.map(s => s.id)) + 1;
+    setMStudents(prev => [...prev, {id, name:studentForm.name, klasse:studentForm.klasse}]);
+    if (studentForm.klasse) setMKlassen(prev => prev.map(k => k.id===studentForm.klasse ? {...k, students:[...k.students, id]} : k));
+    setStudentForm({name:'', klasse:''});
+  }
+  function addRoom() {
+    if (!roomForm.id.trim()) return;
+    setMRooms(prev => [...prev, {id:roomForm.id, capacity:parseInt(roomForm.capacity)||30, type:roomForm.type}]);
+    setRoomForm({id:'', capacity:'', type:'Klassenraum'});
+  }
+  function addKlasse() {
+    if (!klasseForm.trim()) return;
+    setMKlassen(prev => [...prev, {id:klasseForm, name:klasseForm, students:[], faecher:{}}]);
+    setKlasseForm('');
+  }
+
+  function FilterSelect({ value, onChange, placeholder, options }) {
+    return (
+      <div className="relative">
+        <select value={value} onChange={e => onChange(e.target.value)}
+          className="bg-slate-800 text-white text-xs rounded-xl px-3 py-2 border border-slate-600 focus:outline-none focus:border-blue-400 appearance-none pr-7 cursor-pointer min-w-[140px]">
+          <option value="">{placeholder}</option>
+          {options.map(o => <option key={o} value={o}>{o}</option>)}
+        </select>
+        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[10px] pointer-events-none">▾</span>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {/* ── Tab nav ── */}
+      <div className="flex gap-1 mb-5 bg-white/5 rounded-2xl p-1.5 border border-white/10">
+        {MGMT_TABS.map(([k,l]) => (
+          <button key={k} onClick={() => setMgmtTab(k)}
+            className={`flex-1 py-2 px-1 rounded-xl text-xs font-semibold transition-all
+              ${mgmtTab === k ? 'bg-white text-slate-900 shadow' : 'text-slate-400 hover:text-white'}`}>
+            {l}
+          </button>
+        ))}
+      </div>
+
+      {/* ── ÜBERSICHT ── */}
+      {mgmtTab === 'uebersicht' && (
+        <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-5 border border-white/10">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <p className="text-white font-bold text-lg">Stundenübersicht</p>
+              <p className="text-slate-400 text-xs">Do, 14. Mai · Wer ist wo?</p>
+            </div>
+            <div className="bg-blue-600/20 border border-blue-500/30 rounded-xl px-3 py-1.5">
+              <p className="text-blue-300 text-xs font-semibold">● Jetzt · {PERIODS.find(p=>p.num===4)?.time}</p>
+            </div>
+          </div>
+          {absentNames.size > 0 && (
+            <div className="mb-5 bg-red-500/10 border border-red-500/30 rounded-2xl px-4 py-3">
+              <p className="text-red-300 text-xs font-bold mb-1.5">🚨 Heute abwesend</p>
+              <div className="flex flex-wrap gap-1.5">
+                {[...absentNames].map(name => {
+                  const t = TEACHERS.find(t => t.name === name);
+                  const r = t && (absentTeachers||{})[t.id];
+                  const rd = r && TEACHER_REASONS.find(x => x.key === r);
+                  return (
+                    <span key={name} className="text-xs bg-red-900/40 border border-red-500/20 text-red-200 rounded-full px-2.5 py-1 font-medium">
+                      {name}{rd ? ` · ${rd.label}` : ''}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className="mb-5">
+            <p className="text-slate-500 text-[11px] font-semibold uppercase tracking-wider mb-2">Stunde auswählen</p>
+            <div className="flex gap-1.5 flex-wrap">
+              {PERIODS.map(p => (
+                <button key={p.num} onClick={() => setPeriod(p.num)}
+                  className={`flex flex-col items-center px-3 py-2 rounded-xl border text-xs font-bold transition-all min-w-[52px]
+                    ${period === p.num
+                      ? 'bg-blue-600 text-white border-blue-500 shadow shadow-blue-900/40'
+                      : 'text-slate-400 border-slate-700 hover:text-white hover:border-slate-500'}`}>
+                  <span>{p.num}.</span>
+                  <span className="text-[9px] font-mono opacity-70">{p.time}</span>
+                  {p.num === 4 && <span className="text-[9px] text-blue-300 font-normal">jetzt</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2 mb-5 items-center">
+            <FilterSelect value={fTeacher} onChange={setFTeacher} placeholder="Alle Lehrkräfte" options={allTeacherNames} />
+            <FilterSelect value={fSubject} onChange={setFSubject} placeholder="Alle Fächer"     options={allSubjects}     />
+            <FilterSelect value={fRoom}    onChange={setFRoom}    placeholder="Alle Räume"      options={allRoomIds}      />
+            {hasFilter && (
+              <button onClick={() => { setFTeacher(''); setFSubject(''); setFRoom(''); }}
+                className="text-xs text-red-400 hover:text-red-300 px-3 py-2 border border-red-500/30 rounded-xl transition-colors">
+                × Zurücksetzen
+              </button>
+            )}
+          </div>
+          <div>
+            <p className="text-slate-500 text-xs mb-3 font-medium">
+              {results.length} Einträge · {period}. Stunde · {PERIODS.find(p=>p.num===period)?.time} Uhr
+              {hasFilter && <span className="ml-2 text-blue-400">gefiltert</span>}
+            </p>
+            {results.length === 0 ? (
+              <div className="py-10 text-center text-slate-600 text-sm">Keine Einträge für diese Auswahl</div>
+            ) : (
+              <div className="space-y-1.5">
+                {results.map((l, idx) => {
+                  const c = SUBJ_COLOR[l.f] || {bg:'bg-slate-100',border:'border-slate-300',text:'text-slate-700'};
+                  const teacherAbsent = absentNames.has(l.t);
+                  return (
+                    <div key={idx} className={`flex items-center gap-3 rounded-xl px-4 py-2.5 border transition-colors
+                      ${teacherAbsent ? 'bg-red-500/10 border-red-500/30' : 'bg-white/5 hover:bg-white/8 border-white/8'}`}>
+                      <span className={`text-sm font-semibold w-24 flex-shrink-0 ${teacherAbsent ? 'text-red-300' : 'text-slate-200'}`}>{l.t}</span>
+                      {teacherAbsent && <span className="text-[10px] bg-red-900/40 text-red-300 rounded-full px-1.5 py-0.5 font-bold flex-shrink-0">fehlt</span>}
+                      <span className={`text-xs font-bold px-2.5 py-1 rounded-full flex-shrink-0 ${c.bg} ${c.text} ${teacherAbsent ? 'opacity-50' : ''}`}>{l.f}</span>
+                      <span className="text-slate-400 text-xs flex-shrink-0">Klasse {l.k}</span>
+                      <span className="ml-auto text-slate-400 text-xs font-mono font-semibold flex-shrink-0 bg-white/5 px-2 py-0.5 rounded-lg">{l.r}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <div className="mt-6 pt-6 border-t border-white/10">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <p className="text-white font-bold text-base">🚪 Schulschließungen</p>
+                <p className="text-slate-400 text-xs">Tage eintragen an denen die Schule geschlossen ist</p>
+              </div>
+              {Object.keys(schoolClosures||{}).length > 0 && (
+                <span className="text-xs font-bold bg-violet-500/20 text-violet-300 rounded-full px-2.5 py-1 border border-violet-500/30">
+                  {Object.keys(schoolClosures).length} eingetragen
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-[1fr_1fr_auto_auto] gap-3 items-end mb-4">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Datum</label>
+                <input type="date" value={closureDate} onChange={e => setClosureDate(e.target.value)}
+                  className="w-full bg-white/5 text-white text-sm rounded-xl px-3 py-2 border border-white/10 focus:border-violet-400 focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Grund</label>
+                <div className="relative">
+                  <select value={closureReason} onChange={e => setClosureReason(e.target.value)}
+                    className="w-full bg-white/5 text-white text-sm rounded-xl px-3 py-2 border border-white/10 focus:border-violet-400 focus:outline-none appearance-none cursor-pointer">
+                    <option value="" className="bg-slate-800">Grund wählen…</option>
+                    {CLOSURE_REASONS.map(r => <option key={r} value={r} className="bg-slate-800">{r}</option>)}
+                  </select>
+                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[10px] pointer-events-none">▾</span>
+                </div>
+              </div>
+              <button onClick={addClosure}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all self-end
+                  ${closureDate ? 'bg-violet-600 text-white hover:bg-violet-500' : 'bg-slate-700 text-slate-500'}`}>
+                Eintragen
+              </button>
+            </div>
+            {Object.keys(schoolClosures||{}).length > 0 ? (
+              <div className="space-y-1.5">
+                {Object.entries(schoolClosures).sort(([a],[b]) => a.localeCompare(b)).map(([date, reason]) => {
+                  const d = new Date(date+'T12:00:00');
+                  const dayNames = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+                  return (
+                    <div key={date} className="flex items-center gap-3 bg-violet-900/15 border border-violet-500/20 rounded-xl px-4 py-2.5">
+                      <span className="text-violet-300 text-xs font-bold font-mono w-24 flex-shrink-0">{dayNames[d.getDay()]} {d.getDate()}.{d.getMonth()+1}.{d.getFullYear()}</span>
+                      <span className="text-violet-200 text-sm flex-1">{reason}</span>
+                      <button onClick={() => setSchoolClosures(prev => { const n={...prev}; delete n[date]; return n; })}
+                        className="text-slate-500 hover:text-red-400 text-sm leading-none flex-shrink-0">×</button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-center py-6 text-slate-600 text-sm border border-dashed border-slate-700 rounded-xl">
+                Noch keine Schulschließungen eingetragen
+              </div>
+            )}
+            <p className="text-[10px] text-slate-600 mt-3 text-center">
+              Schulschließungen werden im Lehrkraft-Kalender angezeigt · Schüler erhalten automatisch eine Push-Notification
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* ── LEHRER ── */}
+      {mgmtTab === 'lehrer' && (
+        <div className="space-y-4">
+          <div className="bg-white/5 rounded-2xl p-4 border border-white/10">
+            <p className="text-white font-bold text-sm mb-3">➕ Neue Lehrkraft</p>
+            <div className="grid grid-cols-[80px_1fr_auto] gap-2 items-end mb-3">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Anrede</label>
+                <select value={teacherForm.anrede} onChange={e => setTeacherForm(f => ({...f, anrede:e.target.value}))}
+                  className="w-full bg-white/5 text-white text-sm rounded-xl px-2 py-2 border border-white/10 focus:border-blue-400 focus:outline-none">
+                  <option value="Fr." className="bg-slate-800">Fr.</option>
+                  <option value="Hr." className="bg-slate-800">Hr.</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Nachname</label>
+                <input value={teacherForm.name} onChange={e => setTeacherForm(f => ({...f, name:e.target.value}))}
+                  placeholder="z.B. Neumann"
+                  className="w-full bg-white/5 text-white text-sm rounded-xl px-3 py-2 border border-white/10 focus:border-blue-400 focus:outline-none placeholder-slate-600" />
+              </div>
+              <button onClick={addTeacher}
+                className={`py-2 px-4 rounded-xl text-xs font-bold transition-all self-end
+                  ${teacherForm.name ? 'bg-blue-600 text-white hover:bg-blue-500' : 'bg-slate-700 text-slate-500'}`}>
+                Hinzufügen
+              </button>
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-2">
+                Fächer auswählen
+                {teacherForm.fach.length > 0 && <span className="ml-2 text-blue-400 normal-case font-normal">{teacherForm.fach.length} gewählt</span>}
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {FAECHER.map(f => {
+                  const sel = teacherForm.fach.includes(f);
+                  const c = SUBJ_COLOR[f] || {bg:'bg-slate-100', border:'border-slate-300', text:'text-slate-700'};
+                  return (
+                    <button key={f}
+                      onClick={() => setTeacherForm(prev => ({
+                        ...prev,
+                        fach: sel ? prev.fach.filter(x => x !== f) : [...prev.fach, f]
+                      }))}
+                      className={`text-xs px-2.5 py-1 rounded-full border font-medium transition-all
+                        ${sel
+                          ? `${c.bg} ${c.text} ${c.border}`
+                          : 'bg-white/5 text-slate-500 border-white/10 hover:border-slate-400 hover:text-slate-200'}`}>
+                      {f}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+          <div className="bg-white/5 rounded-2xl border border-white/10 overflow-hidden">
+            <div className="px-5 py-3 border-b border-white/10 flex items-center justify-between">
+              <p className="text-white font-bold text-sm">Lehrkräfte ({mTeachers.length})</p>
+              <p className="text-slate-500 text-xs">Eintrag anklicken → Sperrzeiten</p>
+            </div>
+            <div className="divide-y divide-white/5">
+              {mTeachers.map(t => {
+                const isExpanded = expandedTeacher === t.id;
+                const sperrCount = Object.keys(t.sperrzeiten).length;
+                return (
+                  <div key={t.id}>
+                    <div className="flex items-center gap-3 px-4 py-3 hover:bg-white/3 transition-colors cursor-pointer"
+                         onClick={() => setExpandedTeacher(isExpanded ? null : t.id)}>
+                      <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-700 to-indigo-700 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+                        {t.name.replace(/^(Fr\.|Hr\.)\s*/,'').charAt(0)}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-white text-sm font-semibold">{t.name}</p>
+                        <p className="text-slate-400 text-xs">{t.fach}</p>
+                      </div>
+                      {sperrCount > 0 && (
+                        <span className="text-[10px] bg-orange-500/20 text-orange-300 border border-orange-500/30 rounded-full px-2 py-0.5 font-bold flex-shrink-0">
+                          {sperrCount}× gesperrt
+                        </span>
+                      )}
+                      <button onClick={e => { e.stopPropagation(); setMTeachers(prev => prev.filter(x => x.id !== t.id)); if(expandedTeacher===t.id) setExpandedTeacher(null); }}
+                        className="text-slate-600 hover:text-red-400 text-base flex-shrink-0">×</button>
+                      <span className="text-slate-600 text-[10px] flex-shrink-0">{isExpanded ? '▲' : '▼'}</span>
+                    </div>
+                    {isExpanded && (
+                      <div className="px-5 pb-4 pt-1 bg-black/10">
+                        <p className="text-slate-400 text-[11px] font-bold uppercase tracking-wide mb-2">Sperrzeiten · nicht verfügbar für Stundenplanung</p>
+                        <div className="overflow-x-auto">
+                          <table className="text-xs">
+                            <thead>
+                              <tr>
+                                <th className="text-slate-500 font-medium text-left pb-2 pr-3 w-20">Stunde</th>
+                                {DAYS.map(d => <th key={d} className="text-slate-400 font-bold pb-2 text-center w-11">{d}</th>)}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {PERIODS.map(p => (
+                                <tr key={p.num}>
+                                  <td className="py-0.5 pr-3 text-slate-500 font-mono text-[10px] whitespace-nowrap">{p.num}. · {p.time}</td>
+                                  {DAYS.map(d => {
+                                    const key = `${d}-${p.num}`;
+                                    const blocked = !!t.sperrzeiten[key];
+                                    return (
+                                      <td key={d} className="py-0.5 px-0.5 text-center">
+                                        <button onClick={() => toggleSperr(t.id, d, p.num)}
+                                          title={blocked ? 'Gesperrt – klicken zum Entsperren' : 'Verfügbar – klicken zum Sperren'}
+                                          className={`w-9 h-7 rounded-lg border text-[10px] font-bold transition-all
+                                            ${blocked
+                                              ? 'bg-red-500/25 border-red-500/40 text-red-300 hover:bg-red-500/40'
+                                              : 'bg-white/5 border-white/10 text-slate-600 hover:border-slate-500 hover:text-slate-300'}`}>
+                                          {blocked ? '✗' : '·'}
+                                        </button>
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        <p className="text-[10px] text-slate-600 mt-2">Rote Felder = nicht für Stundenplanung verfügbar</p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── SCHÜLER ── */}
+      {mgmtTab === 'schueler' && (
+        <div className="space-y-4">
+          <div className="bg-white/5 rounded-2xl p-4 border border-white/10">
+            <p className="text-white font-bold text-sm mb-3">➕ Neuer Schüler</p>
+            <div className="grid grid-cols-[1fr_1fr_auto] gap-2 items-end">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Name (Nachname, Vorname)</label>
+                <input value={studentForm.name} onChange={e => setStudentForm(f => ({...f, name:e.target.value}))}
+                  placeholder="z.B. Neumann, Lisa"
+                  className="w-full bg-white/5 text-white text-sm rounded-xl px-3 py-2 border border-white/10 focus:border-blue-400 focus:outline-none placeholder-slate-600" />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Klasse</label>
+                <div className="relative">
+                  <select value={studentForm.klasse} onChange={e => setStudentForm(f => ({...f, klasse:e.target.value}))}
+                    className="w-full bg-white/5 text-white text-sm rounded-xl px-3 py-2 border border-white/10 focus:border-blue-400 focus:outline-none appearance-none">
+                    <option value="" className="bg-slate-800">— wählen —</option>
+                    {mKlassen.map(k => <option key={k.id} value={k.id} className="bg-slate-800">{k.name}</option>)}
+                  </select>
+                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[10px] pointer-events-none">▾</span>
+                </div>
+              </div>
+              <button onClick={addStudent}
+                className={`py-2 px-4 rounded-xl text-xs font-bold transition-all self-end
+                  ${studentForm.name ? 'bg-blue-600 text-white hover:bg-blue-500' : 'bg-slate-700 text-slate-500'}`}>
+                Hinzufügen
+              </button>
+            </div>
+          </div>
+          <div className="bg-white/5 rounded-2xl border border-white/10 overflow-hidden">
+            <div className="px-5 py-3 border-b border-white/10">
+              <p className="text-white font-bold text-sm">Schüler ({mStudents.length})</p>
+            </div>
+            <div className="divide-y divide-white/5">
+              {mStudents.map(s => (
+                <div key={s.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-white/3 transition-colors">
+                  <div className="w-7 h-7 rounded-full bg-emerald-900/50 border border-emerald-500/30 flex items-center justify-center text-emerald-300 text-[10px] font-bold flex-shrink-0">
+                    {s.name.charAt(0)}
+                  </div>
+                  <span className="text-white text-sm flex-1">{s.name}</span>
+                  <div className="relative">
+                    <select value={s.klasse||''} onChange={e => {
+                      const nk = e.target.value, ok = s.klasse;
+                      setMStudents(prev => prev.map(x => x.id===s.id ? {...x, klasse:nk} : x));
+                      setMKlassen(prev => prev.map(k => {
+                        if (k.id === ok) return {...k, students: k.students.filter(id => id !== s.id)};
+                        if (k.id === nk) return {...k, students: [...k.students.filter(id=>id!==s.id), s.id]};
+                        return k;
+                      }));
+                    }}
+                      className="bg-slate-800 text-white text-xs rounded-lg px-2.5 py-1.5 border border-slate-600 focus:outline-none appearance-none pr-6 cursor-pointer">
+                      <option value="" className="bg-slate-800">— Klasse —</option>
+                      {mKlassen.map(k => <option key={k.id} value={k.id} className="bg-slate-800">{k.name}</option>)}
+                    </select>
+                    <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 text-[9px] pointer-events-none">▾</span>
+                  </div>
+                  <button onClick={() => {
+                    if (s.klasse) setMKlassen(prev => prev.map(k => k.id===s.klasse ? {...k, students:k.students.filter(id=>id!==s.id)} : k));
+                    setMStudents(prev => prev.filter(x => x.id !== s.id));
+                  }} className="text-slate-600 hover:text-red-400 text-base">×</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── RÄUME ── */}
+      {mgmtTab === 'raeume' && (
+        <div className="space-y-4">
+          <div className="bg-white/5 rounded-2xl p-4 border border-white/10">
+            <p className="text-white font-bold text-sm mb-3">➕ Neuer Raum</p>
+            <div className="grid grid-cols-[1fr_90px_1fr_auto] gap-2 items-end">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Raum-ID / Name</label>
+                <input value={roomForm.id} onChange={e => setRoomForm(f => ({...f, id:e.target.value}))}
+                  placeholder="z.B. R303"
+                  className="w-full bg-white/5 text-white text-sm rounded-xl px-3 py-2 border border-white/10 focus:border-blue-400 focus:outline-none placeholder-slate-600" />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Kapazität</label>
+                <input type="number" value={roomForm.capacity} onChange={e => setRoomForm(f => ({...f, capacity:e.target.value}))}
+                  placeholder="30"
+                  className="w-full bg-white/5 text-white text-sm rounded-xl px-3 py-2 border border-white/10 focus:border-blue-400 focus:outline-none placeholder-slate-600" />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Typ</label>
+                <div className="relative">
+                  <select value={roomForm.type} onChange={e => setRoomForm(f => ({...f, type:e.target.value}))}
+                    className="w-full bg-white/5 text-white text-sm rounded-xl px-3 py-2 border border-white/10 focus:border-blue-400 focus:outline-none appearance-none">
+                    {ROOM_TYPES.map(rt => <option key={rt} value={rt} className="bg-slate-800">{rt}</option>)}
+                  </select>
+                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[10px] pointer-events-none">▾</span>
+                </div>
+              </div>
+              <button onClick={addRoom}
+                className={`py-2 px-4 rounded-xl text-xs font-bold transition-all self-end
+                  ${roomForm.id ? 'bg-blue-600 text-white hover:bg-blue-500' : 'bg-slate-700 text-slate-500'}`}>
+                Hinzufügen
+              </button>
+            </div>
+          </div>
+          <div className="bg-white/5 rounded-2xl border border-white/10 overflow-hidden">
+            <div className="px-5 py-3 border-b border-white/10">
+              <p className="text-white font-bold text-sm">Räume ({mRooms.length})</p>
+            </div>
+            <div className="divide-y divide-white/5">
+              {mRooms.map(r => {
+                const icon = r.type==='Sporthalle'?'🏃':r.type==='Aula'?'🎭':r.type==='Musikraum'?'🎵':r.type==='Kunstraum'?'🎨':r.type==='Computerraum'?'💻':'📚';
+                return (
+                  <div key={r.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-white/3 transition-colors">
+                    <div className="w-8 h-8 rounded-xl bg-slate-700/50 border border-slate-600/50 flex items-center justify-center text-base flex-shrink-0">
+                      {icon}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-white text-sm font-semibold font-mono">{r.id}</p>
+                      <p className="text-slate-400 text-xs">{r.type}</p>
+                    </div>
+                    <span className="text-slate-400 text-xs bg-white/5 border border-white/10 rounded-lg px-2.5 py-1">👤 {r.capacity}</span>
+                    <button onClick={() => setMRooms(prev => prev.filter(x => x.id !== r.id))}
+                      className="text-slate-600 hover:text-red-400 text-base">×</button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── KLASSEN ── */}
+      {mgmtTab === 'klassen' && (
+        <div className="space-y-4">
+          <div className="bg-white/5 rounded-2xl p-4 border border-white/10">
+            <p className="text-white font-bold text-sm mb-3">➕ Neue Klasse</p>
+            <div className="flex gap-2 items-end">
+              <div className="flex-1">
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Klassenbezeichnung</label>
+                <input value={klasseForm} onChange={e => setKlasseForm(e.target.value)}
+                  placeholder="z.B. 9A"
+                  className="w-full bg-white/5 text-white text-sm rounded-xl px-3 py-2 border border-white/10 focus:border-blue-400 focus:outline-none placeholder-slate-600" />
+              </div>
+              <button onClick={addKlasse}
+                className={`py-2 px-5 rounded-xl text-xs font-bold transition-all self-end
+                  ${klasseForm ? 'bg-blue-600 text-white hover:bg-blue-500' : 'bg-slate-700 text-slate-500'}`}>
+                Erstellen
+              </button>
+            </div>
+          </div>
+          <div className="space-y-3">
+            {mKlassen.map(k => {
+              const isExpanded = expandedKlasse === k.id;
+              const klasseStudents = mStudents.filter(s => k.students.includes(s.id));
+              return (
+                <div key={k.id} className="bg-white/5 rounded-2xl border border-white/10 overflow-hidden">
+                  <div className="flex items-center gap-3 px-5 py-3.5 cursor-pointer hover:bg-white/3 transition-colors"
+                       onClick={() => setExpandedKlasse(isExpanded ? null : k.id)}>
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-700 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+                      {k.name}
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-white font-bold">Klasse {k.name}</p>
+                      <p className="text-slate-400 text-xs">{klasseStudents.length} Schüler · {Object.keys(k.faecher).length} Fächer zugeordnet</p>
+                    </div>
+                    <button onClick={e => { e.stopPropagation(); setMKlassen(prev => prev.filter(x => x.id !== k.id)); }}
+                      className="text-slate-600 hover:text-red-400 text-base mr-1">×</button>
+                    <span className="text-slate-500 text-xs">{isExpanded ? '▲' : '▼'}</span>
+                  </div>
+                  {isExpanded && (
+                    <div className="border-t border-white/10 px-5 py-4 grid grid-cols-2 gap-6">
+                      <div>
+                        <p className="text-slate-300 text-xs font-bold uppercase tracking-wide mb-2">Schüler</p>
+                        <div className="space-y-1 mb-2">
+                          {klasseStudents.length === 0
+                            ? <p className="text-slate-600 text-xs py-1">Noch keine Schüler</p>
+                            : klasseStudents.map(s => (
+                              <div key={s.id} className="flex items-center gap-2 bg-white/3 rounded-lg px-2.5 py-1.5">
+                                <span className="text-slate-300 text-xs flex-1">{s.name}</span>
+                                <button onClick={() => {
+                                  setMKlassen(prev => prev.map(x => x.id===k.id ? {...x, students:x.students.filter(id=>id!==s.id)} : x));
+                                  setMStudents(prev => prev.map(x => x.id===s.id ? {...x, klasse:''} : x));
+                                }} className="text-slate-600 hover:text-red-400 text-xs">×</button>
+                              </div>
+                            ))
+                          }
+                        </div>
+                        {mStudents.filter(s => !k.students.includes(s.id)).length > 0 && (
+                          <div className="relative">
+                            <select onChange={e => {
+                              if (!e.target.value) return;
+                              const sid = parseInt(e.target.value);
+                              setMKlassen(prev => prev.map(x => x.id===k.id ? {...x, students:[...x.students, sid]} : x));
+                              setMStudents(prev => prev.map(x => x.id===sid ? {...x, klasse:k.id} : x));
+                              e.target.value = '';
+                            }}
+                              className="w-full bg-slate-800/60 text-slate-300 text-xs rounded-lg px-2.5 py-2 border border-white/10 focus:outline-none appearance-none cursor-pointer">
+                              <option value="" className="bg-slate-800">+ Schüler hinzufügen…</option>
+                              {mStudents.filter(s => !k.students.includes(s.id)).map(s => (
+                                <option key={s.id} value={s.id} className="bg-slate-800">{s.name}</option>
+                              ))}
+                            </select>
+                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 text-[9px] pointer-events-none">▾</span>
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-slate-300 text-xs font-bold uppercase tracking-wide mb-2">Fächer &amp; Lehrkräfte</p>
+                        <div className="space-y-1">
+                          {FAECHER.map(f => {
+                            const assignedId = k.faecher[f];
+                            return (
+                              <div key={f} className="flex items-center gap-2">
+                                <span className="text-slate-400 text-[11px] w-20 flex-shrink-0 truncate">{f}</span>
+                                <div className="relative flex-1">
+                                  <select value={assignedId||''} onChange={e => {
+                                    const tid = e.target.value;
+                                    setMKlassen(prev => prev.map(x => {
+                                      if (x.id !== k.id) return x;
+                                      const faecher = {...x.faecher};
+                                      if (tid) faecher[f] = tid; else delete faecher[f];
+                                      return {...x, faecher};
+                                    }));
+                                  }}
+                                    className="w-full bg-slate-800/60 text-slate-300 text-[11px] rounded-lg px-2 py-1.5 border border-white/10 focus:outline-none appearance-none cursor-pointer">
+                                    <option value="" className="bg-slate-800">— zuordnen —</option>
+                                    {mTeachers.map(t => <option key={t.id} value={t.id} className="bg-slate-800">{t.name}</option>)}
+                                  </select>
+                                  <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-500 text-[9px] pointer-events-none">▾</span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─── Timetable ────────────────────────────────────────────── */
+function LessonCard({ lesson, compact }) {
+  const c = SUBJ_COLOR[lesson.f] || {bg:'bg-slate-100',border:'border-slate-300',text:'text-slate-700'};
+  if (compact) return (
+    <div className={`rounded-md px-1.5 py-1 border h-full flex flex-col justify-center ${c.bg} ${c.border} ${c.text}`}>
+      <p className="font-bold text-[10px] leading-tight truncate">{lesson.f}</p>
+      <p className="text-[9px] leading-tight opacity-60">{lesson.k}</p>
+    </div>
+  );
+  return (
+    <div className={`rounded-xl px-3 py-2.5 border h-full ${c.bg} ${c.border} ${c.text}`}>
+      <p className="font-bold text-sm leading-tight">{lesson.f}</p>
+      <p className="text-xs opacity-70 mt-0.5">{lesson.k} · {lesson.r}</p>
+    </div>
+  );
+}
+
+function TimetableView({ dayNotes, setDayNotes, calendarEntries, setCalendarEntries, schoolClosures }) {
+  // Demo-Heute: Donnerstag, 23. Mai 2026
+  const DEMO_TODAY = new Date(2026, 4, 23);
+  const WD_KEY = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+  const MONTH_NAMES = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+  const DAY_SHORT = ['Mo','Di','Mi','Do','Fr','Sa','So'];
+
+  function fmt(d) {
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+  function wdk(d) { return WD_KEY[d.getDay()]; }
+
+  function dayType(d) {
+    const s = fmt(d);
+    if (schoolClosures && schoolClosures[s]) return 'closure';
+    if (RLP_HOLIDAYS[s]) return 'holiday';
+    for (const f of RLP_FERIEN) if (s >= f.start && s <= f.end) return 'ferien';
+    const dow = d.getDay();
+    if (dow === 0 || dow === 6) return 'weekend';
+    return 'school';
+  }
+
+  function weekNum(d) {
+    const dt = new Date(d); dt.setHours(0,0,0,0);
+    dt.setDate(dt.getDate() + 3 - (dt.getDay()+6)%7);
+    const w1 = new Date(dt.getFullYear(),0,4);
+    return 1 + Math.round(((dt-w1)/86400000-3+(w1.getDay()+6)%7)/7);
+  }
+
+  function getMonthGrid(year, month) {
+    const first = new Date(year, month, 1);
+    const offset = (first.getDay()+6)%7;
+    const start = new Date(year, month, 1-offset);
+    return Array.from({length:42}, (_,i) => new Date(start.getTime() + i*86400000));
+  }
+
+  function getWeekDays(d) {
+    const offset = (d.getDay()+6)%7;
+    const mon = new Date(d.getTime() - offset*86400000);
+    return Array.from({length:7}, (_,i) => new Date(mon.getTime()+i*86400000));
+  }
+
+  const [viewMode, setViewMode] = useState('monat');
+  const [viewDate, setViewDate] = useState(DEMO_TODAY);
+  const [selectedDate, setSelectedDate] = useState(DEMO_TODAY);
+  const [showEventForm, setShowEventForm] = useState(false);
+  const [newEvent, setNewEvent] = useState({date: fmt(DEMO_TODAY), time:'', title:'', room:''});
+  const [editNote, setEditNote] = useState(false);
+  const [noteText, setNoteText] = useState('');
+
+  function saveNote(dateStr) {
+    setDayNotes(prev => {
+      const n = {...prev};
+      if (noteText.trim()) n[dateStr] = noteText.trim(); else delete n[dateStr];
+      return n;
+    });
+    setEditNote(false); setNoteText('');
+  }
+
+  function selectAndShow(d) {
+    setSelectedDate(d); setViewDate(d); setViewMode('tag');
+    setEditNote(false); setNoteText('');
+  }
+
+  return (
+    <div className="bg-white/5 backdrop-blur-sm rounded-2xl p-5 border border-white/10">
+      {/* ── Header ── */}
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <p className="text-white font-bold text-lg">Stundenplan</p>
+          <p className="text-slate-400 text-xs">Frau Schmidt · Rheinland-Pfalz 2025/2026</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setShowEventForm(f => !f)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all
+              ${showEventForm ? 'bg-blue-600 text-white border-blue-500' : 'text-blue-300 border-blue-500/40 hover:bg-blue-600/20'}`}>
+            + Termin
+          </button>
+          <div className="flex bg-white/10 p-0.5 rounded-xl gap-0.5">
+            {[['monat','Monat'],['woche','Woche'],['tag','Tag']].map(([m,l]) => (
+              <button key={m} onClick={() => setViewMode(m)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${viewMode===m ? 'bg-white text-slate-900 shadow' : 'text-white/60 hover:text-white'}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* ── Event form ── */}
+      {showEventForm && (
+        <div className="mb-4 bg-black/20 border border-white/10 rounded-2xl p-4 slide-in">
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-white text-sm font-bold">Neuer Termin</p>
+            <button onClick={() => setShowEventForm(false)} className="text-slate-500 hover:text-white text-xl leading-none">×</button>
+          </div>
+          <div className="grid grid-cols-2 gap-3 mb-3">
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Datum</label>
+              <input type="date" value={newEvent.date} onChange={e => setNewEvent(n => ({...n, date:e.target.value}))}
+                className="w-full bg-black/30 text-white text-sm rounded-xl px-3 py-2 border border-white/10 focus:border-blue-400 focus:outline-none" />
+            </div>
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Uhrzeit</label>
+              <input type="time" value={newEvent.time} onChange={e => setNewEvent(n => ({...n, time:e.target.value}))}
+                className="w-full bg-black/30 text-white text-sm rounded-xl px-3 py-2 border border-white/10 focus:border-blue-400 focus:outline-none" />
+            </div>
+          </div>
+          <div className="mb-3">
+            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Titel</label>
+            <input value={newEvent.title} onChange={e => setNewEvent(n => ({...n, title:e.target.value}))}
+              placeholder="z.B. Elterngespräch, Konferenz..."
+              className="w-full bg-black/30 text-white placeholder-slate-600 text-sm rounded-xl px-3 py-2.5 border border-white/10 focus:border-blue-400 focus:outline-none" />
+          </div>
+          <div className="mb-4">
+            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Raum (optional)</label>
+            <input value={newEvent.room} onChange={e => setNewEvent(n => ({...n, room:e.target.value}))}
+              placeholder="z.B. Lehrerzimmer, R104..."
+              className="w-full bg-black/30 text-white placeholder-slate-600 text-sm rounded-xl px-3 py-2.5 border border-white/10 focus:border-blue-400 focus:outline-none" />
+          </div>
+          <button onClick={() => {
+            if (!newEvent.title.trim()) return;
+            setCalendarEntries(prev => [...prev, {...newEvent, time: newEvent.time||'12:00'}]);
+            setNewEvent({date: fmt(DEMO_TODAY), time:'', title:'', room:''});
+            setShowEventForm(false);
+          }} className={`w-full py-2.5 rounded-xl font-bold text-sm transition-all ${newEvent.title.trim() ? 'bg-blue-600 text-white hover:bg-blue-500' : 'bg-slate-700 text-slate-500'}`}>
+            Termin speichern · erscheint in Morgen-Notification
+          </button>
+        </div>
+      )}
+
+      {/* ── Legende ── */}
+      {viewMode === 'monat' && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 mb-4">
+          {[
+            {c:'bg-blue-500',    l:'Schultag'},
+            {c:'bg-emerald-500', l:'Ferien'},
+            {c:'bg-red-400',     l:'Feiertag'},
+            {c:'bg-violet-500',  l:'Schulschließung'},
+            {c:'bg-slate-600',   l:'Wochenende'},
+          ].map(({c,l}) => (
+            <div key={l} className="flex items-center gap-1.5">
+              <div className={`w-2.5 h-2.5 rounded-full ${c}`}/>
+              <span className="text-[10px] text-slate-500">{l}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ══ MONAT ══ */}
+      {viewMode === 'monat' && (() => {
+        const year = viewDate.getFullYear(), month = viewDate.getMonth();
+        const days = getMonthGrid(year, month);
+        return (
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <button onClick={() => setViewDate(d => new Date(d.getFullYear(), d.getMonth()-1, 1))}
+                className="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-white/10 text-sm">‹</button>
+              <div className="flex items-center gap-3">
+                <p className="text-white font-bold">{MONTH_NAMES[month]} {year}</p>
+                <button onClick={() => { setViewDate(DEMO_TODAY); setSelectedDate(DEMO_TODAY); }}
+                  className="text-xs text-blue-400 px-2 py-1 rounded-lg border border-blue-500/30 hover:bg-blue-600/10">Heute</button>
+              </div>
+              <button onClick={() => setViewDate(d => new Date(d.getFullYear(), d.getMonth()+1, 1))}
+                className="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-white/10 text-sm">›</button>
+            </div>
+            <div className="grid grid-cols-7 mb-1">
+              {DAY_SHORT.map(d => (
+                <div key={d} className={`text-center text-[10px] font-bold py-1 ${d==='Sa'||d==='So'?'text-slate-600':'text-slate-400'}`}>{d}</div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-0.5">
+              {days.map((d, i) => {
+                const inMonth = d.getMonth() === month;
+                const type = dayType(d);
+                const s = fmt(d);
+                const isToday = s === fmt(DEMO_TODAY);
+                const lessons = type==='school' ? (SCHEDULE[wdk(d)]||[]) : [];
+                const evts = (calendarEntries||[]).filter(e => e.date===s);
+                const hasNote = dayNotes && dayNotes[s];
+                return (
+                  <button key={i} onClick={() => selectAndShow(d)}
+                    className={`relative p-1 rounded-lg border transition-all min-h-[58px] text-left
+                      ${!inMonth ? 'opacity-20 pointer-events-none' : ''}
+                      ${isToday ? 'border-blue-500 ring-1 ring-blue-500/50' : 'border-white/5 hover:border-white/20'}
+                      ${type==='ferien'  ? 'bg-emerald-900/15' :
+                        type==='holiday' ? 'bg-red-900/15' :
+                        type==='closure' ? 'bg-violet-900/20' :
+                        type==='weekend' ? 'bg-slate-800/35' : 'hover:bg-white/5'}`}>
+                    <div className={`text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center mb-0.5
+                      ${isToday ? 'bg-blue-600 text-white' :
+                        type==='ferien'  ? 'text-emerald-400' :
+                        type==='holiday' ? 'text-red-400' :
+                        type==='closure' ? 'text-violet-400' :
+                        type==='weekend' ? 'text-slate-600' : 'text-slate-200'}`}>
+                      {d.getDate()}
+                    </div>
+                    {lessons.length > 0 && (
+                      <div className="flex flex-wrap gap-0.5">
+                        {lessons.slice(0,3).map((l,j) => {
+                          const c = SUBJ_COLOR[l.f]||{bg:'bg-slate-500'};
+                          return <div key={j} className={`w-1.5 h-1.5 rounded-full ${c.bg} opacity-70`}/>;
+                        })}
+                      </div>
+                    )}
+                    {evts.length > 0 && <div className="w-1.5 h-1.5 rounded-full bg-indigo-400 mt-0.5"/>}
+                    {hasNote && <div className="w-1.5 h-1.5 rounded-full bg-amber-400 mt-0.5"/>}
+                    {type==='ferien'  && <p className="text-[7px] text-emerald-500 leading-none mt-0.5">Ferien</p>}
+                    {type==='holiday' && <p className="text-[7px] text-red-400 leading-none mt-0.5 truncate">{(RLP_HOLIDAYS[s]||'').split(' ')[0]}</p>}
+                    {type==='closure' && <p className="text-[7px] text-violet-400 leading-none mt-0.5">Geschl.</p>}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[10px] text-slate-600 mt-3 text-center">Tag antippen → Tagesdetail</p>
+          </div>
+        );
+      })()}
+
+      {/* ══ WOCHE ══ */}
+      {viewMode === 'woche' && (() => {
+        const weekDays = getWeekDays(viewDate);
+        const schoolDays = weekDays.filter(d => d.getDay()!==0 && d.getDay()!==6);
+        const d0 = weekDays[0], d6 = weekDays[6];
+        return (
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <button onClick={() => setViewDate(d => new Date(d.getTime()-7*86400000))}
+                className="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-white/10 text-xs">‹ Vorwoche</button>
+              <div className="flex items-center gap-2">
+                <p className="text-white font-semibold text-sm">
+                  KW {weekNum(d0)} · {d0.getDate()}.{d0.getMonth()+1}. – {d6.getDate()}.{d6.getMonth()+1}.{d6.getFullYear()}
+                </p>
+                <button onClick={() => setViewDate(DEMO_TODAY)} className="text-xs text-blue-400 px-2 py-1 rounded-lg border border-blue-500/30">Heute</button>
+              </div>
+              <button onClick={() => setViewDate(d => new Date(d.getTime()+7*86400000))}
+                className="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-white/10 text-xs">Nächste ›</button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse" style={{minWidth:460}}>
+                <thead>
+                  <tr>
+                    <th className="w-14"/>
+                    {schoolDays.map(d => {
+                      const type = dayType(d);
+                      const isToday = fmt(d)===fmt(DEMO_TODAY);
+                      return (
+                        <th key={fmt(d)} className="pb-1 px-0.5">
+                          <button onClick={() => selectAndShow(d)}
+                            className={`w-full py-2 px-1 rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-0.5
+                              ${isToday ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/50' :
+                                type==='ferien'  ? 'bg-emerald-900/40 text-emerald-300' :
+                                type==='holiday' ? 'bg-red-900/40 text-red-300' :
+                                type==='closure' ? 'bg-violet-900/40 text-violet-300' :
+                                'text-slate-400 hover:bg-white/10 hover:text-white'}`}>
+                            <span>{wdk(d)}</span>
+                            <span className="font-mono text-[9px] opacity-75">{d.getDate()}.{d.getMonth()+1}.</span>
+                            {dayNotes && dayNotes[fmt(d)] && <span className="w-1.5 h-1.5 bg-amber-400 rounded-full"/>}
+                          </button>
+                          {type==='ferien'  && <p className="text-[8px] text-emerald-500 text-center mt-0.5">{(RLP_FERIEN.find(f=>fmt(d)>=f.start&&fmt(d)<=f.end)||{name:''}).name.split(' ')[0]}</p>}
+                          {type==='holiday' && <p className="text-[8px] text-red-400 text-center mt-0.5 truncate">{(RLP_HOLIDAYS[fmt(d)]||'').split(' ')[0]}</p>}
+                          {type==='closure' && <p className="text-[8px] text-violet-400 text-center mt-0.5">Geschlossen</p>}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {PERIODS.map(period => (
+                    <tr key={period.num}>
+                      <td className="pr-3 py-0.5 text-right align-middle">
+                        <p className="text-[10px] font-bold text-slate-400">{period.num}.</p>
+                        <p className="text-[9px] text-slate-600 font-mono leading-tight">{period.time}</p>
+                      </td>
+                      {schoolDays.map(d => {
+                        const type = dayType(d);
+                        const lesson = type==='school' ? (SCHEDULE[wdk(d)]||[]).find(l=>l.p===period.num) : null;
+                        return (
+                          <td key={fmt(d)} className="p-0.5 h-[48px] align-stretch">
+                            {type!=='school' ? (
+                              <div className={`h-full rounded-md border border-transparent
+                                ${type==='ferien' ? 'bg-emerald-900/10' : type==='holiday' ? 'bg-red-900/10' : type==='closure' ? 'bg-violet-900/15' : ''}`}/>
+                            ) : lesson ? (
+                              <LessonCard lesson={lesson} compact/>
+                            ) : (
+                              <div className={`h-full rounded-md border transition-colors
+                                ${fmt(d)===fmt(DEMO_TODAY) ? 'bg-blue-500/5 border-blue-500/10' : 'border-transparent hover:border-slate-700'}`}/>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {/* Extra events for the week */}
+            {(() => {
+              const extras = schoolDays.flatMap(d => [
+                ...(TEACHER_EVENING_EVENTS[wdk(d)]||[]).map(e=>({d,e,kind:'evening'})),
+                ...(calendarEntries||[]).filter(ce=>ce.date===fmt(d)).map(e=>({d,e,kind:'custom'})),
+              ]);
+              return extras.length > 0 ? (
+                <div className="mt-3 pt-3 border-t border-white/10">
+                  {extras.map(({d,e,kind},i) => (
+                    <div key={i} className="flex items-center gap-3 text-xs py-1">
+                      <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded-md ${fmt(d)===fmt(DEMO_TODAY)?'bg-blue-600 text-white':'text-slate-500'}`}>{wdk(d)} {d.getDate()}.{d.getMonth()+1}.</span>
+                      <span className="text-slate-500 font-mono w-10">{e.time}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${kind==='evening'?'bg-red-100 text-red-800':'bg-indigo-100 text-indigo-800'}`}>{e.title}</span>
+                      {(e.room||e.r) && <span className="text-slate-400">{e.room||e.r}{e.k?' · '+e.k:''}</span>}
+                    </div>
+                  ))}
+                </div>
+              ) : null;
+            })()}
+            <p className="text-[10px] text-slate-600 mt-3 text-center">Tag antippen → Details · Notiz hinzufügen</p>
+          </div>
+        );
+      })()}
+
+      {/* ══ TAG ══ */}
+      {viewMode === 'tag' && (() => {
+        const d = selectedDate;
+        const s = fmt(d);
+        const type = dayType(d);
+        const lessons = type==='school' ? (SCHEDULE[wdk(d)]||[]) : [];
+        const evts = (calendarEntries||[]).filter(e=>e.date===s);
+        const evtEvening = TEACHER_EVENING_EVENTS[wdk(d)]||[];
+        const note = dayNotes && dayNotes[s];
+
+        const typeBadge = () => {
+          if (type==='holiday') return {icon:'🎉', label:RLP_HOLIDAYS[s], cls:'bg-red-900/20 border-red-700/30 text-red-300'};
+          if (type==='ferien')  { const f=RLP_FERIEN.find(f=>s>=f.start&&s<=f.end); return {icon:'🏖', label:f?.name||'Ferien', cls:'bg-emerald-900/20 border-emerald-700/30 text-emerald-300'}; }
+          if (type==='closure') return {icon:'🚪', label:(schoolClosures&&schoolClosures[s])||'Schulschließung', cls:'bg-violet-900/20 border-violet-700/30 text-violet-300'};
+          if (type==='weekend') return {icon:'😴', label:'Wochenende', cls:'bg-slate-800/40 border-slate-700/30 text-slate-400'};
+          return null;
+        };
+        const badge = typeBadge();
+
+        return (
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <button onClick={() => { const nd=new Date(d.getTime()-86400000); setSelectedDate(nd); setViewDate(nd); setEditNote(false); }}
+                className="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-white/10 text-sm">‹</button>
+              <div className="text-center">
+                <p className={`font-bold ${s===fmt(DEMO_TODAY)?'text-blue-400':'text-white'}`}>
+                  {DAY_SHORT[(d.getDay()+6)%7]}, {d.getDate()}. {MONTH_NAMES[d.getMonth()]} {d.getFullYear()}
+                  {s===fmt(DEMO_TODAY)&&<span className="ml-2 text-[10px] bg-blue-600 text-white rounded-full px-1.5 py-0.5 align-middle">heute</span>}
+                </p>
+              </div>
+              <button onClick={() => { const nd=new Date(d.getTime()+86400000); setSelectedDate(nd); setViewDate(nd); setEditNote(false); }}
+                className="text-slate-400 hover:text-white px-2 py-1 rounded-lg hover:bg-white/10 text-sm">›</button>
+            </div>
+
+            {badge ? (
+              <div className={`rounded-2xl p-4 text-center border mb-4 ${badge.cls}`}>
+                <p className="text-2xl mb-1">{badge.icon}</p>
+                <p className="font-bold text-sm">{badge.label}</p>
+              </div>
+            ) : (
+              <div className="space-y-1.5 mb-4">
+                {lessons.length===0 && <div className="text-center text-slate-500 py-6 text-sm">Keine Stunden an diesem Tag</div>}
+                {PERIODS.map(period => {
+                  const lesson = lessons.find(l=>l.p===period.num);
+                  return (
+                    <div key={period.num} className="flex items-stretch gap-3">
+                      <div className="w-14 text-right flex-shrink-0 flex flex-col items-end justify-center">
+                        <p className="text-[11px] font-bold text-slate-400">{period.num}.</p>
+                        <p className="text-[10px] text-slate-500 font-mono">{period.time}</p>
+                      </div>
+                      <div className="flex-1 h-[54px]">
+                        {lesson ? <LessonCard lesson={lesson} compact={false}/> :
+                          <div className="h-full rounded-xl border border-dashed border-slate-700/60"/>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {evtEvening.map(e => (
+              <div key={e.time} className="flex items-stretch gap-3 mb-1.5">
+                <div className="w-14 text-right flex-shrink-0 flex flex-col items-end justify-center">
+                  <p className="text-[11px] font-bold text-slate-400">🌙</p>
+                  <p className="text-[10px] text-slate-500 font-mono">{e.time}</p>
+                </div>
+                <div className="flex-1 h-[54px]">
+                  <div className="rounded-xl px-3 py-2.5 border h-full bg-red-100 border-red-300 text-red-800">
+                    <p className="font-bold text-sm">{e.title}</p>
+                    <p className="text-xs opacity-70 mt-0.5">{e.k} · {e.r}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {evts.map((e,i) => (
+              <div key={i} className="flex items-stretch gap-3 mb-1.5">
+                <div className="w-14 text-right flex-shrink-0 flex flex-col items-end justify-center">
+                  <p className="text-[11px] font-bold text-slate-400">📅</p>
+                  <p className="text-[10px] text-slate-500 font-mono">{e.time}</p>
+                </div>
+                <div className="flex-1 h-[54px]">
+                  <div className="rounded-xl px-3 py-2.5 border h-full bg-indigo-100 border-indigo-300 text-indigo-800 flex items-center justify-between">
+                    <div><p className="font-bold text-sm">{e.title}</p>{e.room&&<p className="text-xs opacity-70 mt-0.5">{e.room}</p>}</div>
+                    <button onClick={() => setCalendarEntries(prev=>prev.filter(x=>x!==e))} className="text-indigo-400 hover:text-indigo-700 text-lg leading-none ml-2">×</button>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            <div className="mt-4 pt-4 border-t border-white/10">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-white text-sm font-bold">📌 Notiz · erscheint in Morgen-Push</p>
+                {note && !editNote && (
+                  <button onClick={() => { setEditNote(true); setNoteText(note); }} className="text-xs text-blue-400 hover:text-blue-300">Bearbeiten</button>
+                )}
+              </div>
+              {(editNote || !note) ? (
+                <>
+                  <textarea value={noteText} onChange={e=>setNoteText(e.target.value)}
+                    placeholder="z.B. Klassenarbeit · Taschenrechner erlaubt..."
+                    className="w-full bg-black/25 text-white placeholder-slate-600 rounded-xl px-3 py-2.5 text-sm resize-none border border-white/10 focus:border-blue-400 focus:outline-none" rows={2}/>
+                  <div className="flex gap-3 mt-2">
+                    <button onClick={() => saveNote(s)} className="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold">Speichern</button>
+                    {editNote && <button onClick={() => { setEditNote(false); setNoteText(''); }} className="text-xs text-slate-400 hover:text-white">Abbrechen</button>}
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-slate-300 bg-black/15 rounded-xl px-3 py-2.5 border border-white/8">{note}</p>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+    </div>
+  );
+}
+
+/* ─── Sekretariat ──────────────────────────────────────────── */
+function SecretariatView({ sickStudents, setSickStudents, sickReasons, setSickReasons, absentTeachers, setAbsentTeachers }) {
+  const [secTab, setSecTab] = useState('schueler');
+
+  function toggleStudent(id) {
+    setSickStudents(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) { next.delete(id); setSickReasons(r => { const n={...r}; delete n[id]; return n; }); }
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleTeacher(id) {
+    setAbsentTeachers(prev => {
+      const next = {...prev};
+      if (next[id]) delete next[id]; else next[id] = 'krank';
+      return next;
+    });
+  }
+
+  const absentCount = Object.keys(absentTeachers).length;
+
+  return (
+    <div className="flex flex-col items-center gap-5 py-8">
+      <div className="text-center">
+        <p className="text-white font-bold text-xl">Sekretariat</p>
+        <p className="text-slate-400 text-sm">Krankmeldungen · Do, 14. Mai</p>
+      </div>
+      <PhoneFrame>
+        <div style={{height:520}} className="flex flex-col">
+          <div className="bg-white px-4 py-3 flex items-center justify-between border-b border-slate-100 flex-shrink-0">
+            <p className="text-sm font-bold text-slate-900">Krankmeldungen</p>
+            <div className="flex gap-1.5">
+              {sickStudents.size > 0 && (
+                <span className="text-xs font-bold bg-amber-100 text-amber-700 rounded-full px-2 py-0.5">
+                  {sickStudents.size} Schüler
+                </span>
+              )}
+              {absentCount > 0 && (
+                <span className="text-xs font-bold bg-red-100 text-red-700 rounded-full px-2 py-0.5">
+                  {absentCount} Lehrkraft
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="bg-white border-b border-slate-100 flex flex-shrink-0">
+            {[['schueler','🧑‍🎓 Schüler'],['lehrer','👩‍🏫 Lehrkräfte']].map(([k,l]) => (
+              <button key={k} onClick={() => setSecTab(k)}
+                className={`flex-1 py-2.5 text-xs font-bold border-b-2 transition-all
+                  ${secTab===k ? 'border-blue-500 text-blue-700' : 'border-transparent text-slate-400'}`}>
+                {l}
+              </button>
+            ))}
+          </div>
+          {secTab === 'schueler' && (
+            <div className="flex-1 overflow-y-auto px-3 py-1 space-y-1">
+              {STUDENTS.map(s => {
+                const isSick = sickStudents.has(s.id);
+                const reason = sickReasons[s.id];
+                const reasonDef = REASONS.find(r => r.key === reason);
+                return (
+                  <div key={s.id}>
+                    <button onClick={() => toggleStudent(s.id)}
+                      className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2 border text-left transition-all ${isSick ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-100'}`}>
+                      <div className={`w-6 h-6 rounded-full flex items-center justify-center text-sm flex-shrink-0 ${isSick ? '' : 'bg-slate-100 text-slate-400 text-xs font-bold'}`}>
+                        {isSick ? '🤒' : '✓'}
+                      </div>
+                      <span className={`text-sm flex-1 ${isSick ? 'text-amber-800 font-semibold' : 'text-slate-700'}`}>{s.name}</span>
+                      {isSick && reasonDef
+                        ? <span className={`text-[10px] rounded-full px-1.5 py-0.5 font-bold border ${reasonDef.cls}`}>{reasonDef.label}</span>
+                        : isSick
+                        ? <span className="text-[10px] bg-amber-100 text-amber-700 rounded-full px-1.5 py-0.5 font-bold">krank</span>
+                        : <span className="text-[10px] text-slate-300">antippen</span>
+                      }
+                    </button>
+                    {isSick && (
+                      <div className="flex flex-wrap gap-1 pl-9 pr-2 pt-1 pb-1">
+                        {REASONS.map(r => (
+                          <button key={r.key}
+                            onClick={() => setSickReasons(rs => ({...rs, [s.id]: r.key}))}
+                            className={`text-[10px] px-2 py-1 rounded-full font-medium border transition-all
+                              ${reason === r.key ? r.cls : 'bg-white text-slate-400 border-slate-200'}`}>
+                            {r.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {secTab === 'lehrer' && (
+            <div className="flex-1 overflow-y-auto px-3 py-1 space-y-1">
+              {TEACHERS.map(t => {
+                const isAbsent = !!absentTeachers[t.id];
+                const reason = absentTeachers[t.id];
+                const reasonDef = TEACHER_REASONS.find(r => r.key === reason);
+                return (
+                  <div key={t.id}>
+                    <button onClick={() => toggleTeacher(t.id)}
+                      className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2 border text-left transition-all ${isAbsent ? 'bg-red-50 border-red-200' : 'bg-white border-slate-100'}`}>
+                      <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${isAbsent ? 'bg-red-100 text-red-600' : 'bg-slate-100 text-slate-400'}`}>
+                        {isAbsent ? '✗' : '✓'}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <span className={`text-sm block ${isAbsent ? 'text-red-700 font-semibold' : 'text-slate-700'}`}>{t.name}</span>
+                        <span className="text-[10px] text-slate-400">{t.fach}</span>
+                      </div>
+                      {isAbsent && reasonDef && (
+                        <span className={`text-[10px] rounded-full px-1.5 py-0.5 font-bold border flex-shrink-0 ${reasonDef.cls}`}>{reasonDef.label}</span>
+                      )}
+                    </button>
+                    {isAbsent && (
+                      <div className="flex flex-wrap gap-1 pl-9 pr-2 pt-1 pb-1">
+                        {TEACHER_REASONS.map(r => (
+                          <button key={r.key}
+                            onClick={() => setAbsentTeachers(prev => ({...prev, [t.id]: r.key}))}
+                            className={`text-[10px] px-2 py-1 rounded-full font-medium border transition-all
+                              ${reason === r.key ? r.cls : 'bg-white text-slate-400 border-slate-200'}`}>
+                            {r.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {(sickStudents.size > 0 || absentCount > 0) && (
+            <div className="p-3 bg-white border-t border-slate-100 flex-shrink-0">
+              <div className="bg-slate-50 border border-slate-100 rounded-xl p-2.5 text-center">
+                <p className="text-xs text-slate-500">
+                  {sickStudents.size > 0 && <span className="font-semibold text-amber-700">{sickStudents.size} Schüler</span>}
+                  {sickStudents.size > 0 && absentCount > 0 && ' · '}
+                  {absentCount > 0 && <span className="font-semibold text-red-700">{absentCount} Lehrkraft</span>}
+                  {' '}heute abwesend
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+      </PhoneFrame>
+      <p className="text-slate-400 text-sm text-center max-w-xs leading-relaxed">
+        <span>Einmal eintragen — <strong>automatisch in allen Stunden des Tages vorgemerkt.</strong> Betroffene Lehrkräfte sehen Ausfälle automatisch.</span>
+      </p>
+    </div>
+  );
+}
+
+/* ─── App Shell ────────────────────────────────────────────── */
+function App() {
+  const [section,         setSection]         = useState('workflow');
+  const [wfTab,           setWfTab]           = useState('sekretariat');
+  const [verwaltungTab,   setVerwaltungTab]   = useState('schueler');
+  const [sickStudents,    setSickStudents]    = useState(new Set());
+  const [dayNotes,        setDayNotes]        = useState({});
+  const [calendarEntries, setCalendarEntries] = useState([]);
+  const [sickReasons,     setSickReasons]     = useState({});
+  const [absentTeachers,  setAbsentTeachers]  = useState({});
+  const [schoolClosures,  setSchoolClosures]  = useState({});
+
+  const wfBg = wfTab === 'lehrer'   ? 'from-slate-800 to-slate-900'
+             : wfTab === 'schueler' ? 'from-emerald-900 to-slate-900'
+                                    : 'from-violet-950 to-slate-900';
+  const bg = section === 'workflow'
+    ? `bg-gradient-to-br ${wfBg}`
+    : 'bg-gradient-to-br from-slate-900 to-slate-800';
+
+  const WF_TABS = [
+    ['sekretariat', '🏫 Sekretariat'],
+    ['lehrer',      '👩‍🏫 Lehrkraft'],
+    ['schueler',    '🧑‍🎓 Schüler'],
+  ];
+  const VW_TABS = [
+    ['schueler',    '🎒 Schüler'],
+    ['lehrkraft',   '👩‍🏫 Lehrkraft'],
+    ['sekretariat', '🏫 Sekretariat'],
+  ];
+
+  const subTabs = section === 'workflow' ? WF_TABS : VW_TABS;
+  const activeSubTab = section === 'workflow' ? wfTab : verwaltungTab;
+  function setSubTab(t) { section === 'workflow' ? setWfTab(t) : setVerwaltungTab(t); }
+
+  return (
+    <div className={`min-h-screen transition-colors duration-500 ${bg}`}>
+
+      {/* ── Navigation ── */}
+      <div className="border-b border-white/8">
+
+        {/* Top bar: logo + section tabs */}
+        <div className="flex items-center justify-between px-6 pt-4 pb-0">
+          <div>
+            <p className="text-white font-bold text-lg tracking-tight">SchoolHub</p>
+            <p className="text-slate-500 text-xs">Demo · Frau Schmidt · KW 20</p>
+          </div>
+          <div className="flex">
+            {[['workflow','Workflow'],['verwaltung','Verwaltung']].map(([s,label]) => (
+              <button key={s} onClick={() => setSection(s)}
+                className={`px-5 py-3 text-sm font-semibold transition-all border-b-2
+                  ${section === s
+                    ? 'text-white border-blue-400'
+                    : 'text-slate-400 border-transparent hover:text-white hover:border-white/20'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Sub-tab bar */}
+        <div className="flex px-6 gap-0.5">
+          {subTabs.map(([t, label]) => (
+            <button key={t} onClick={() => setSubTab(t)}
+              className={`px-4 py-2.5 text-sm font-semibold transition-all border-b-2
+                ${activeSubTab === t
+                  ? 'text-white bg-white/8 border-blue-400'
+                  : 'text-slate-400 border-transparent hover:text-white hover:bg-white/5'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* ── Content ── */}
+      {section === 'workflow' && (
+        <>
+          {wfTab === 'sekretariat' && <SecretariatView sickStudents={sickStudents} setSickStudents={setSickStudents} sickReasons={sickReasons} setSickReasons={setSickReasons} absentTeachers={absentTeachers} setAbsentTeachers={setAbsentTeachers} />}
+          {wfTab === 'lehrer'      && <TeacherDemo key="lehrer" sickStudents={sickStudents} dayNotes={dayNotes} calendarEntries={calendarEntries} />}
+          {wfTab === 'schueler'    && <StudentDemo key="schueler" />}
+        </>
+      )}
+
+      {section === 'verwaltung' && (
+        <div className="px-6 py-6 max-w-4xl mx-auto">
+          {verwaltungTab === 'schueler'    && <StudentTimetableView />}
+          {verwaltungTab === 'lehrkraft'   && <TimetableView dayNotes={dayNotes} setDayNotes={setDayNotes} calendarEntries={calendarEntries} setCalendarEntries={setCalendarEntries} schoolClosures={schoolClosures} />}
+          {verwaltungTab === 'sekretariat' && <VerwaltungSekretariat absentTeachers={absentTeachers} schoolClosures={schoolClosures} setSchoolClosures={setSchoolClosures} />}
+        </div>
+      )}
+
+      <div className="text-center pb-4">
+        <p className="text-white/15 text-xs">SchoolHub · Demo</p>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
